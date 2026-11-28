@@ -65,7 +65,7 @@ export default async function Home() {
   const canViewApplicants = hasPermission(auth.role, "applicants.view");
   const ownMember = await prisma.guildMember.findFirst({ where: { guildId: auth.guild.id, active: true, OR: [{ userId: auth.user.id }, { discordUserId: auth.user.discordId }] }, select: { id: true, characterName: true } });
 
-  if (auth.role === "MEMBER") {
+  if (auth.originalRole === "MEMBER") {
     const upcomingEvents = await prisma.event.findMany({
       where: { guildId: auth.guild.id, date: { gte: new Date() } },
       orderBy: { date: "asc" },
@@ -104,7 +104,7 @@ export default async function Home() {
 
         <section className="hmdl-member-section">
           <div className="hmdl-section-heading">
-            <div><p className="hmdl-eyebrow">YOUR SCHEDULE</p><h2>Upcoming events</h2><p>See what's coming up and check your attendance response.</p></div>
+            <div><p className="hmdl-eyebrow">YOUR SCHEDULE</p><h2>Upcoming events</h2><p>See what&apos;s coming up and check your attendance response.</p></div>
             <Link href="/events" className="hmdl-text-link">All events <span aria-hidden="true">→</span></Link>
           </div>
           {upcomingEvents.length ? <div className="hmdl-upcoming-list">
@@ -186,12 +186,12 @@ export default async function Home() {
   const recentMemberActivity = memberActivity.sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 5);
   const recentLeaveActivity = leaveItems.slice(0, 5);
   const recentApplicantActivity = applicantActivity.sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 5);
-  return <main className="hmdl-management-dashboard"><div className="hmdl-dashboard-page">{auth.role === "OFFICER" ? <RoleOnboarding /> : <GettingStarted />}
+  return <main className="hmdl-management-dashboard"><div className="hmdl-dashboard-page">{auth.originalRole === "OFFICER" ? <RoleOnboarding /> : <GettingStarted />}
     <header className="hmdl-dashboard-heading"><div><p className="hmdl-eyebrow">MANAGEMENT WORKSPACE</p><h1>Guild overview</h1><p>Monitor guild activity and keep daily operations moving.</p></div><div className="flex items-center gap-3"><span className="max-w-40 truncate text-sm text-zinc-300">{auth.user.username}</span>{accessibleGuildCount > 1 && <Link href="/guild/switch" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-800 hover:text-white">Switch Guild</Link>}{isPlatformAdmin && <Link href="/admin" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-800 hover:text-white">Admin</Link>}<form action="/api/auth/logout" method="POST"><button type="submit" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-800 hover:text-white">Log out</button></form></div></header>
       {!guild ? <section className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 p-10 text-center"><h2 className="text-xl font-semibold">No guild configured</h2><p className="mt-2 text-sm text-zinc-400">Your ROO Guild Suite database is connected, but no guild has been created yet.</p><Link href="/guild" className="mt-6 inline-flex rounded-lg hmdl-btn hmdl-btn-primary px-5 py-3 font-medium">Configure Guild</Link></section> : <>
       <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><CharacterCard ownMember={ownMember} /><StatCard label="Available today (not on leave)" value={availableToday} /><StatCard label="Num of Applicants" value={applicantCount} /><StatCard label="Events today" value={eventsToday} /></section>
       {hasPermission(auth.role, "events.view") && <section className="hmdl-management-section">
-        <div className="hmdl-management-section-heading"><div><p className="hmdl-eyebrow">WHAT'S NEXT</p><h2>Upcoming operations</h2><p>Events scheduled for your guild.</p></div><Link href="/events" className="hmdl-text-link">Manage events →</Link></div>
+        <div className="hmdl-management-section-heading"><div><p className="hmdl-eyebrow">WHAT&apos;S NEXT</p><h2>Upcoming operations</h2><p>Events scheduled for your guild.</p></div><Link href="/events" className="hmdl-text-link">Manage events →</Link></div>
         {upcomingManagementEvents.length ? <div className="hmdl-management-events">
           {upcomingManagementEvents.map((event) => <Link href={`/events/${event.id}`} key={event.id} className="hmdl-management-event">
             <div className="hmdl-management-event-date"><strong>{new Intl.DateTimeFormat("en", { day: "2-digit", timeZone: event.scheduleTimeZone || "Asia/Bangkok" }).format(event.date)}</strong><span>{new Intl.DateTimeFormat("en", { month: "short", timeZone: event.scheduleTimeZone || "Asia/Bangkok" }).format(event.date)}</span></div>
