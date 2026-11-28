@@ -12,6 +12,7 @@ export default function RoleOnboarding() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(true);
 
   async function load(): Promise<boolean> {
     setLoading(true);
@@ -20,6 +21,7 @@ export default function RoleOnboarding() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The onboarding guide could not be loaded.");
       setJourney(result);
+      if (result.completed === result.total) setExpanded(false);
       setError("");
       return true;
     } catch (cause) {
@@ -63,22 +65,22 @@ export default function RoleOnboarding() {
     </div>;
   }
 
-  return <section className="mb-8 rounded-xl border border-zinc-800 bg-zinc-900/70 p-5 sm:p-6" aria-labelledby="role-onboarding-title">
+  return <section className="mb-6 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5" aria-labelledby="role-onboarding-title">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <div className="mb-3 flex items-center gap-3"><img src={HMDL_MARK} alt="" className="h-9 w-9 rounded-md object-contain" /><p className="text-xs font-semibold uppercase tracking-wider text-amber-300/75">{journey.role === "OFFICER" ? "OFFICER ORIENTATION" : "MEMBER ORIENTATION"} · HMDL GUIDE</p></div>
+        <div className="mb-2 flex items-center gap-3"><img src={HMDL_MARK} alt="" className="h-8 w-8 rounded-md object-contain" /><p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300/75">{journey.role === "OFFICER" ? "OFFICER ORIENTATION" : "MEMBER ORIENTATION"} · HMDL GUIDE</p></div>
         <h2 id="role-onboarding-title" className="mt-1 text-lg font-semibold text-zinc-100">{journey.title}</h2>
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">{journey.description}</p>
       </div>
-      <button type="button" disabled={busy} onClick={() => void update({ dismissed: true })} className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">Hide guide</button>
+      <div className="flex items-center gap-3"><span className="text-xs tabular-nums text-zinc-400">{journey.completed}/{journey.total}</span><button type="button" aria-expanded={expanded} aria-controls="role-onboarding-steps" onClick={() => setExpanded(value => !value)} className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-500">{expanded ? "Collapse" : "View steps"}</button><button type="button" disabled={busy} onClick={() => void update({ dismissed: true })} className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">Hide</button></div>
     </div>
 
-    <div className="mt-5 flex items-center gap-3">
+    <div className="mt-4 flex items-center gap-3">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800"><div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: percent + "%" }} /></div>
       <span className="text-xs tabular-nums text-zinc-400">{journey.completed}/{journey.total} explored</span>
     </div>
 
-    <div className="mt-4 grid gap-2 md:grid-cols-2">
+    {expanded && <div id="role-onboarding-steps" className="mt-4 grid gap-2 md:grid-cols-2">
       {journey.tasks.map((task, index) => <article key={task.id} className="rounded-lg border border-zinc-800/80 bg-zinc-950/50 p-3">
         <div className="flex items-start gap-3">
           <span aria-hidden="true" className={task.complete ? "mt-0.5 text-emerald-400" : "mt-0.5 text-zinc-600"}>{task.complete ? "✓" : String(index + 1).padStart(2, "0")}</span>
@@ -92,9 +94,9 @@ export default function RoleOnboarding() {
           </div>
         </div>
       </article>)}
-    </div>
+    </div>}
 
-    {journey.completed === journey.total && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-900/60 bg-emerald-950/20 p-3">
+    {journey.completed === journey.total && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-900/60 bg-emerald-950/20 p-3">
       <p className="text-sm text-emerald-200">You're all set. You can revisit this guide whenever you need it.</p>
       <button type="button" disabled={busy} onClick={() => void update({ reset: true })} className="text-xs font-medium text-emerald-200 underline underline-offset-4">Restart guide</button>
     </div>}
