@@ -1135,7 +1135,7 @@ async function loadPreferredRoster() {
               </div>
 
               <h1 className="hmdl-page-title mt-2">
-                {formatEventDate(data.event.date, data.event.type === "RO3_CUSTOM" ? data.event.scheduleTimeZone ?? "Asia/Bangkok" : "Asia/Bangkok", data.event.type === "RO3_CUSTOM")}
+                {formatEventDate(data.event.date, data.event.scheduleTimeZone ?? "Asia/Bangkok", Boolean(data.event.scheduleTimeZone))}
               </h1>
 
               <p className="mt-1 text-sm text-zinc-500">
