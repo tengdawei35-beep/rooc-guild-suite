@@ -416,24 +416,16 @@ export default function EventsClient({
                 CREATE EVENT
             ================================================== */}
 
-            <section className="hmdl-event-create mt-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
-              <div>
-                <h2 className="text-lg font-semibold">
-                  Create Event
-                </h2>
-
-                <p className="mt-1 text-sm text-zinc-500">
-                  Create the event that will
-                  be used for participation,
-                  rosters and allocation.
+            <section className="hmdl-event-create mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 className="text-base font-semibold">Create Event</h2>
+                <p className="text-xs text-zinc-500">
+                  Set the date and time for participation, rosters and allocation.
                 </p>
               </div>
 
-              <form
-                onSubmit={handleCreate}
-                className="mt-6"
-              >
-                <div className={`grid gap-5 ${isRo3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+              <form onSubmit={handleCreate} className="mt-4">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                   {/* EVENT TYPE */}
                   <div>
                     <label htmlFor="eventType" className="hmdl-label">Event Type</label>
@@ -460,35 +452,23 @@ export default function EventsClient({
                     </div>
                   )}
                   {/* DATE */}
-
                   <div>
-                    <label
-                      htmlFor="eventDate"
-                      className="hmdl-label"
-                    >
-                      Date
-                    </label>
-
+                    <label htmlFor="eventDate" className="hmdl-label">Date</label>
                     <input
                       id="eventDate"
                       type="date"
                       value={form.date}
                       onChange={(event) => {
-                        setForm({
-                          ...form,
-                          date:
-                            event.target
-                              .value,
-                        });
-
+                        setForm({ ...form, date: event.target.value });
                         setError(null);
                         setSuccess(null);
                       }}
                       disabled={creating}
-                      className="hmdl-field mt-2"
+                      className="hmdl-field mt-1"
                     />
+                    {!isRo3 && <p className="mt-1 text-[11px] leading-tight text-zinc-600">{getScheduleDescription(form.type)}</p>}
+                  </div>
 
-                    {!isRo3 && <p className="mt-2 text-xs text-zinc-600">{getScheduleDescription(form.type)}</p>}
                   {!isRo3 && (
                     <div>
                       <label htmlFor="eventTime" className="hmdl-label">Start Time</label>
@@ -503,16 +483,13 @@ export default function EventsClient({
                         }}
                         disabled={creating}
                         required
-                        className="hmdl-field mt-2"
+                        className="hmdl-field mt-1"
                       />
-                      <p className="mt-2 text-xs text-zinc-600">Times use {timeZone} (guild timezone when configured).</p>
+                      <p className="mt-1 text-[11px] leading-tight text-zinc-600">Timezone: {timeZone}</p>
                     </div>
                   )}
 
-                  </div>
-
                   {/* CREATE */}
-
                   <div className="flex items-end">
                     <button
                       type="submit"
@@ -526,18 +503,16 @@ export default function EventsClient({
                       }
                       className="hmdl-btn hmdl-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {creating
-                        ? "Creating..."
-                        : "Create Event"}
+                      {creating ? "Creating..." : "Create Event"}
                     </button>
                   </div>
                 </div>
 
                 {/* EVENT RULES */}
 
-                {!isRo3 && <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950 p-5"><EventRules type={form.type} /></div>}
-                {isRo3 && selectedGuildEventTypeId && <p className="mt-6 text-sm text-zinc-400">{customEventTypes.find(item => item.id === selectedGuildEventTypeId)?.battlefieldCount} battlefields · {customEventTypes.find(item => item.id === selectedGuildEventTypeId)?.partiesPerBattlefield} parties per battlefield · 5 members per party.</p>}
-                {isRo3 && customEventTypes.length === 0 && <p className="mt-6 text-sm text-amber-300">Configure an active event type with at least one weekday and a start time before creating RO3 events.</p>}
+                {!isRo3 && <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3"><EventRules type={form.type} /></div>}
+                {isRo3 && selectedGuildEventTypeId && <p className="mt-3 text-xs text-zinc-400">{customEventTypes.find(item => item.id === selectedGuildEventTypeId)?.battlefieldCount} battlefields · {customEventTypes.find(item => item.id === selectedGuildEventTypeId)?.partiesPerBattlefield} parties per battlefield · 5 members per party.</p>}
+                {isRo3 && customEventTypes.length === 0 && <p className="mt-3 text-xs text-amber-300">Configure an active event type with at least one weekday and a start time before creating RO3 events.</p>}
               </form>
 
               {eventTypesLoading && (
