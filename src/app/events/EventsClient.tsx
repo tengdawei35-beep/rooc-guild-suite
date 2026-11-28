@@ -86,6 +86,8 @@ export default function EventsClient({
 
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [canManageEvents, setCanManageEvents] = useState(false);
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
 
   const [creating, setCreating] =
     useState(false);
@@ -143,6 +145,7 @@ export default function EventsClient({
         );
       }
 
+      setCanManageEvents(data.permissions?.canManageEvents === true);
       setEvents(
         Array.isArray(data.events)
           ? data.events
@@ -166,6 +169,29 @@ export default function EventsClient({
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function deleteEvent(event: EventItem) {
+    if (deletingEventId) return;
+    const confirmed = window.confirm(
+      `Delete this ${formatEventType(event.type, event.eventTypeName)} event? This permanently removes its attendance, participation, rosters, allocations and event results. This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingEventId(event.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await fetch(`/api/events/${event.id}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Failed to delete event.");
+      setEvents(current => current.filter(item => item.id !== event.id));
+      setSuccess("Event deleted.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete event.");
+    } finally {
+      setDeletingEventId(null);
     }
   }
 
@@ -547,6 +573,9 @@ export default function EventsClient({
               events={upcomingEvents}
               loading={loading}
               onRefresh={loadEvents}
+              canManageEvents={canManageEvents}
+              deletingEventId={deletingEventId}
+              onDeleteEvent={deleteEvent}
             />
 
             {/* ==================================================
@@ -575,6 +604,9 @@ export default function EventsClient({
                         key={event.id}
                         event={event}
                         past
+                        canManageEvents={canManageEvents}
+                        deleting={deletingEventId === event.id}
+                        onDelete={() => void deleteEvent(event)}
                       />
                     )
                   )}
@@ -608,6 +640,9 @@ export default function EventsClient({
               onRefresh={loadEvents}
               emptyText="No upcoming events have rosters yet."
               rosterView
+              canManageEvents={canManageEvents}
+              deletingEventId={deletingEventId}
+              onDeleteEvent={deleteEvent}
             />
 
             <section className="mt-12">
@@ -634,6 +669,9 @@ export default function EventsClient({
                         event={event}
                         past
                         rosterView
+                        canManageEvents={canManageEvents}
+                        deleting={deletingEventId === event.id}
+                        onDelete={() => void deleteEvent(event)}
                       />
                     )
                   )}
