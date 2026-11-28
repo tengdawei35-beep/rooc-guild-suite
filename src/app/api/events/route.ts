@@ -414,7 +414,7 @@ export async function POST(
       const timeZone = auth.guild.timeZone || requestedTimeZone || "Asia/Bangkok";
       try { new Intl.DateTimeFormat("en-US", { timeZone }); }
       catch { return NextResponse.json({ error: "A valid event timezone is required." }, { status: 400 }); }
-      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) return NextResponse.json({ error: "A valid event start time is required." }, { status: 400 });
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return NextResponse.json({ error: "A valid event start time is required." }, { status: 400 });
       const [year, month, day] = (body.date as string).split("-").map(Number);
       const calendarDate = new Date(Date.UTC(year, month - 1, day));
       if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 || calendarDate.getUTCDate() !== day) return NextResponse.json({ error: "A valid event date is required." }, { status: 400 });
