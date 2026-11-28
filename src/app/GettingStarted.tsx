@@ -27,8 +27,6 @@ export default function GettingStarted() {
   const [error, setError] = useState("");
 
   async function load() {
-    setLoading(true);
-    setError("");
     try {
       const response = await fetch("/api/guild/onboarding", { cache: "no-store" });
       const result = await response.json();
@@ -69,7 +67,7 @@ export default function GettingStarted() {
     return <div className="mx-auto mb-6 w-full max-w-[96rem] rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-400" role="status">Loading guild setup…</div>;
   }
   if (!state || state.total === 0) {
-    return error ? <div className="mx-auto mb-6 w-full max-w-[96rem] rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-rose-300" role="alert">{error}</div> : null;
+    return error ? <div className="mx-auto mb-6 flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-rose-300" role="alert"><span>{error}</span><button type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }} className="text-xs font-medium underline underline-offset-4 disabled:opacity-50">Retry</button></div> : null;
   }
 
   const percent = Math.round((state.completed / state.total) * 100);
