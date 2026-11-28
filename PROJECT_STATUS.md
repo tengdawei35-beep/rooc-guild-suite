@@ -21,8 +21,8 @@
 - Do not merge either PR blindly; they have been open since 2026-11-22 and need current-main conflict and relevance checks.
 
 ### Open issues
-- **Issue #8 — Public applicant access and existing-member OCR workflow.** Verify Vercel Deployment Protection does not intercept public `/apply/[token]` routes; preserve HMDL Discord auth and invite-token validation. Ensure existing members can discover their OCR/stat update entry point and identity fields are prefilled.
-- **Issue #2 — Guild applicants and reusable ROO scoring.** Implement reusable application links, Discord-authenticated application, OCR/review, current-member comparisons and percentiles, and accept/deny-to-member workflow.
+- **Issue #8 — Public applicant access and existing-member OCR workflow.** Code audit confirms `/apply/[token]` uses the intended Discord applicant-auth flow and both applicant submission/OCR APIs validate applicant sessions and invite tokens. The member dashboard already exposes **Update stats** for linked active members and routes to `/guild/members/ocr?memberId=...`. Remaining blocker: Vercel Deployment Protection reportedly intercepts public application URLs before Next.js; this is an account/project-level setting requiring verification in Vercel. Do not weaken application authentication to work around it.
+- **Issue #2 — Guild applicants and reusable ROO scoring.** Closed as completed after a current-main audit: reusable links, Discord-authenticated applications, OCR/review, scoring against active members, PvP/DPS/Tank percentiles, closest-member comparison, watchlist, and accept/deny-to-member workflow are present. Small/Brute metrics and derived RAW PDEF/MDEF are included in the scoring service.
 - **Issue #1 — Improve member OCR.** Improve screenshot parsing for General Stats, Quasi-Stats and Equipment/Notice layouts; distinguish absolute Equipment PDEF/MDEF from percentages; handle clipped PvP DMG Reduction and P DMG Bonus rows; retain review-before-save.
 - **Issue #163 — Complimentary-to-paid conversion.** Closed as completed after PR #194 merged and deployed. Complimentary-to-paid conversion is implemented; no migration was required.
 
