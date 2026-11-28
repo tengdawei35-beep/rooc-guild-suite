@@ -20,7 +20,7 @@ export async function GET() {
   const [guild, members, managers, events, resourceSuite, activeInvites, config, callRows, eventChannelRows, progress] = await Promise.all([
     prisma.guild.findUnique({ where: { id: guildId }, select: { gameType: true } }),
     prisma.guildMember.count({ where: { guildId, active: true } }),
-    canManageUsers ? prisma.guildMembership.count({ where: { guildId } }) : Promise.resolve(0),
+    canManageUsers ? prisma.guildMembership.count({ where: { guildId, role: { in: ["ADMIN", "MANAGER", "OFFICER"] } } }) : Promise.resolve(0),
     canManageEvents ? prisma.event.count({ where: { guildId } }) : Promise.resolve(0),
     canViewResources ? hasGuildModule(guildId, RESOURCE_SUITE_MODULE) : Promise.resolve(false),
     canManageApplicants ? prisma.applicantInvite.count({ where: { guildId, active: true } }) : Promise.resolve(0),
@@ -49,8 +49,8 @@ export async function GET() {
     }] : []),
     {
       id: "notifications",
-      title: "Connect and test Discord notifications",
-      description: "Configure the channels or webhooks you want HMDL to use, save them, then send a test message from Discord Notifications.",
+      title: "Configure Discord notifications",
+      description: "Choose the Discord channels or webhooks HMDL should use. After saving, send a test message from Discord Notifications to verify delivery.",
       href: "/guild/notifications",
       complete: Boolean(config?.rosterWebhookUrl || config?.bidWebhookUrl || config?.statsWebhookUrl || callRows[0]?.webhook_url || eventChannelRows[0]?.channel_id),
     },
