@@ -63,6 +63,22 @@ Create a guided, role-aware first-run onboarding experience for guild management
 5. Validate Basic, Casual and Total plan visibility, owner/manager/member permissions, empty and partially configured guilds, and mobile/desktop layouts.
 6. Run relevant tests, TypeScript, lint and production build. Open a focused PR; do not merge/deploy without explicit approval.
 
+### Implementation progress — 2026-11-28
+
+- Audited the existing onboarding architecture before changing it. The app already has two separate journeys: the guild-level management checklist (`GettingStarted`) for Admin/Manager and the per-user role orientation (`RoleOnboarding`) for Officer/Member. Both already have persisted dismissal/progress models; no new onboarding schema or migration is needed.
+- Updated the management checklist API to derive steps from existing guild data and current permissions:
+  - Member setup is complete when active guild members exist; the step links to the directory where members can be imported or added individually.
+  - Management-team setup is shown only to users with `users.manage` and completes when another guild membership exists.
+  - Discord setup links to notification settings and detects configured webhook destinations, Call To Arms webhook, or event notification channel.
+  - First-event setup is shown only to users with event-management permission.
+  - Resource setup is shown only when Resource Suite is entitled and the user can view resources. ROOC completion checks active resources; RO3 completion checks configured seasons (not the legacy ROOC Resource table).
+  - Recruitment setup is shown only to users with applicant-management permission and completes when an active application link exists.
+  - API now supports both dismiss and reopen; read-only/expired subscriptions cannot mutate onboarding state.
+- Reworked `GettingStarted` into a compact, collapsible checklist with a progress bar, per-step status and direct actions. Dismissed guides can be reopened; completed guides retain a compact progress summary and can be reviewed again.
+- Tightened `RoleOnboarding` for officers and members with a compact layout and collapse/reopen control while retaining its per-user explored-step tracking.
+- Implementation branch: `docs/refresh-project-status-ux-onboarding`. Validation is pending; no PR has been opened yet and no production changes have been made.
+- No schema changes or migrations are expected for this onboarding iteration.
+
 ### UX and onboarding backlog after first-run guide
 - Reconcile PR #92 and #75 with current main; close obsolete work or carry forward only still-valid changes in a fresh PR.
 - Address issue #8 applicant link access and existing-member OCR discoverability.
