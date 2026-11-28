@@ -16,8 +16,8 @@
 ## Current open GitHub work
 
 ### Open pull requests requiring review / reconciliation
-- **PR #92 — Phase 38: Member workflow and billing confirmation button consistency.** Open, not merged; old UI-only changes. Check whether still relevant and whether the changes are already superseded by later UI work before deciding to close or revive.
-- **PR #75 — Phase 21: Member Stat Update Workspace.** Open, not merged; old UI refinement. Compare against current member OCR/stat update UI and issue #8 before deciding whether to revive, split, or close.
+- **PR #92 — Phase 38: Member workflow and billing confirmation button consistency.** Closed as superseded. Verified the shared primary-button styling is already present in the billing success, leave application and member OCR pages on `main`.
+- **PR #75 — Phase 21: Member Stat Update Workspace.** Closed as superseded. Verified the OCR workspace wrapper and design-token styling are already present in the current OCR page and global stylesheet on `main`.
 - Do not merge either PR blindly; they have been open since 2026-11-22 and need current-main conflict and relevance checks.
 
 ### Open issues
