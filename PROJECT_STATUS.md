@@ -2,10 +2,21 @@
 
 > **Authoritative current snapshot.** This section reconciles the older chronological notes below with the live GitHub state as of 2026-11-28. Historical sections are retained for implementation context, but any older status wording superseded here must not be treated as current.
 
+## Latest implementation — ROOC event time selection (2026-11-28)
+
+- **Merged directly to main:** commit `c8c7638676096e9b977fd5e9c5221c6facbc55b9`.
+- ROOC Guild League and Emperium Overrun event creation now requires a date and start time.
+- Event times are interpreted in the guild's configured IANA timezone. If the guild has no timezone configured, the creating manager's browser timezone is used and stored on the event.
+- Existing weekday restrictions remain: Guild League Tuesday/Thursday; Emperium Overrun Sunday.
+- Duplicate prevention now checks the entire local calendar day for the selected event type, not just an exact timestamp.
+- Event list cards, event detail pages, and Discord attendance announcements display the selected time in the event timezone. Existing legacy events without a stored timezone retain date-only display.
+- RO3 configured event scheduling is unchanged. Existing event reminders continue to use the event's stored UTC timestamp.
+- **No Prisma schema change or migration.** Vercel production deployment was pending at last check; GitHub Actions validation had not yet reported a completed result. No manual production QA has been performed.
+
 ## Production and merged work
 
 - **Production branch:** `main`
-- **Latest merge:** PR #194, commit `8ae42b24a63d1f25bfe608a4285a37929f7f7d60` — complimentary-to-paid conversion.
+- **Latest merge:** Direct main commit `c8c7638676096e9b977fd5e9c5221c6facbc55b9` — ROOC event time selection. Previous feature merge: PR #196, commit `0bdd0b22551d65b508d6df98ca5f6bb53b5db8ba` — guild onboarding UX.
 - **Deployment:** Vercel reports the deployment for the latest main commit completed successfully. No database migration was required for PR #194.
 - **PR #193 — Casual plan:** merged as `a702e8c3d108f97b348f90a9e125240496cc9059`. Casual is USD $1.99/month, monthly only, no discounts; CORE features include roster, CTA, Discord reminders, and basic event management. Recruitment requires character name and job; stats are optional and stat reminders are disabled. Resource Suite and automatic/preferred roster generation remain gated. User configured the production Stripe price and applied the migration.
 - **PR #186 — Compact event detail page:** merged as `8f6ff7fe6a13e39c9b236ab3abdfff6838dc4e11`. Includes no back button, compact event header/metadata/attendance, reduced roster density, collapsed raids/allocation/results.
