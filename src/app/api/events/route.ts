@@ -93,6 +93,12 @@ function normalizeDate(
 }
 
 
+function formatNextCalendarDate(value: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return next.toISOString().slice(0, 10);
+}
+
 function localDateTimeToUtc(dateValue: string, timeValue: string, timeZone: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) return null;
   const [year, month, day] = dateValue.split("-").map(Number);
@@ -475,20 +481,40 @@ export async function POST(
     } else {
       if (body.type !== "GUILD_LEAGUE" && body.type !== "EMPERIUM_OVERRUN") return NextResponse.json({ error: "Invalid event type." }, { status: 400 });
       type = body.type as EventType;
-      const dateError = validateEventDate(type, date);
-      if (dateError) return NextResponse.json({ error: dateError }, { status: 400 });
+      const time = typeof body.time === "string" ? body.time : "";
+      const requestedTimeZone = typeof body.timeZone === "string" ? body.timeZone : "";
+      const timeZone = auth.guild.timeZone || requestedTimeZone || "Asia/Bangkok";
+      try { new Intl.DateTimeFormat("en-US", { timeZone }); }
+      catch { return NextResponse.json({ error: "A valid event timezone is required." }, { status: 400 }); }
+      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) return NextResponse.json({ error: "A valid event start time is required." }, { status: 400 });
+      const [year, month, day] = (body.date as string).split("-").map(Number);
+      const calendarDate = new Date(Date.UTC(year, month - 1, day));
+      if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() !== month - 1 || calendarDate.getUTCDate() !== day) return NextResponse.json({ error: "A valid event date is required." }, { status: 400 });
+      const weekday = calendarDate.getUTCDay();
+      const allowedDays = type === "GUILD_LEAGUE" ? [2, 4] : [0];
+      if (!allowedDays.includes(weekday)) return NextResponse.json({ error: type === "GUILD_LEAGUE" ? "Guild League events can only be created on Tuesdays or Thursdays." : "Emperium Overrun events can only be created on Sundays." }, { status: 400 });
+      const scheduledDate = localDateTimeToUtc(body.date, time, timeZone);
+      if (!scheduledDate) return NextResponse.json({ error: "The selected local date/time is invalid in this event timezone." }, { status: 400 });
+      date = scheduledDate;
+      scheduleTimeZone = timeZone;
     }
 
     // ---------------------------------------------------------
     // DUPLICATE EVENT
     // ---------------------------------------------------------
 
+    const duplicateDateFilter = !isRo3 && scheduleTimeZone
+      ? {
+          gte: localDateTimeToUtc(body.date, "00:00", scheduleTimeZone)!,
+          lt: localDateTimeToUtc(formatNextCalendarDate(body.date), "00:00", scheduleTimeZone)!,
+        }
+      : date;
     const existing =
       await prisma.event.findFirst({
         where: {
           guildId: auth.guild.id,
           type,
-          date,
+          date: duplicateDateFilter,
           ...(isRo3 ? { guildEventTypeId } : { ro3EventTypeId: null }),
         },
       });
