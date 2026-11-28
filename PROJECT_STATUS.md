@@ -144,6 +144,23 @@ Create a guided, role-aware first-run onboarding experience for guild management
 
 # Heimdall Project Status
 
+## Event deletion — 2026-11-29
+
+**Route:** `/events`  
+**Status:** Implemented directly on `main`; automated validation pending.
+
+- Added a Delete action to event cards for users with the `events.manage` permission, including upcoming and past events.
+- The event list API exposes only the caller's event-management capability; the UI does not rely on client-side role assumptions.
+- Added `DELETE /api/events/[eventId]` with authentication, `events.manage` authorization, and guild-scoped event lookup to prevent cross-guild deletion.
+- Requires explicit browser confirmation and explains that attendance, participation, rosters, allocations and event results associated with the event will be removed.
+- Removes the event from the current list after successful deletion.
+- Uses the existing Prisma event relation cascade; no schema change or migration.
+
+**Implementation commits:** API `4437886`, list permission `79c97f6`, event card controls `1609304`.
+
+---
+
+
 ## Compact event creation form — 2026-11-29
 
 **Route:** `/events` → Create Event  
