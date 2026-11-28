@@ -583,3 +583,45 @@ export async function PATCH(
     );
   }
 }
+
+
+// =============================================================
+// DELETE EVENT
+// =============================================================
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const auth = await getCurrentAuth();
+    if (!auth) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
+    if (!hasPermission(auth.role, "events.manage")) {
+      return NextResponse.json({ error: "You do not have permission to delete events." }, { status: 403 });
+    }
+
+    const { eventId } = await context.params;
+    const event = await prisma.event.findFirst({
+      where: { id: eventId, guildId: auth.guild.id },
+      select: { id: true },
+    });
+
+    if (!event) {
+      return NextResponse.json({ error: "Event not found." }, { status: 404 });
+    }
+
+    await prisma.event.delete({
+      where: { id: event.id },
+    });
+
+    return NextResponse.json({ success: true, eventId });
+  } catch (error) {
+    console.error("[EVENT DELETE]", error);
+    return NextResponse.json({
+      error: error instanceof Error ? error.message : "Failed to delete event.",
+    }, { status: 500 });
+  }
+}
