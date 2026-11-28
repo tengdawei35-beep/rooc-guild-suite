@@ -24,7 +24,7 @@
 - **Issue #8 — Public applicant access and existing-member OCR workflow.** Verify Vercel Deployment Protection does not intercept public `/apply/[token]` routes; preserve HMDL Discord auth and invite-token validation. Ensure existing members can discover their OCR/stat update entry point and identity fields are prefilled.
 - **Issue #2 — Guild applicants and reusable ROO scoring.** Implement reusable application links, Discord-authenticated application, OCR/review, current-member comparisons and percentiles, and accept/deny-to-member workflow.
 - **Issue #1 — Improve member OCR.** Improve screenshot parsing for General Stats, Quasi-Stats and Equipment/Notice layouts; distinguish absolute Equipment PDEF/MDEF from percentages; handle clipped PvP DMG Reduction and P DMG Bonus rows; retain review-before-save.
-- **Issue #163 — Complimentary-to-paid conversion.** Product decision and implementation are complete in PR #194. Close/resolve the stale issue after confirming it is still open; it must not remain represented as pending implementation.
+- **Issue #163 — Complimentary-to-paid conversion.** Closed as completed after PR #194 merged and deployed. Complimentary-to-paid conversion is implemented; no migration was required.
 
 ## UX and onboarding — current focus
 
