@@ -31,7 +31,10 @@ export default function RoleOnboarding() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function update(payload: Record<string, unknown>) {
     if (!journey) return;
