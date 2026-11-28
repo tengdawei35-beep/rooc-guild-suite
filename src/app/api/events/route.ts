@@ -255,6 +255,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       nextCursor,
+      permissions: {
+        canManageEvents: hasPermission(auth.role, "events.manage"),
+      },
       events:
         events.map(
           (event) => ({
