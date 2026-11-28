@@ -144,6 +144,23 @@ Create a guided, role-aware first-run onboarding experience for guild management
 
 # Heimdall Project Status
 
+## Compact event creation form — 2026-11-29
+
+**Route:** `/events` → Create Event  
+**Status:** Implemented directly on `main`; automated validation pending.
+
+- Reduced the create-event panel's outer padding, border radius, top spacing and heading size.
+- Moved the ROOC date and start-time controls into separate columns so they sit beside Event Type and Create Event on desktop instead of stacking inside the Date column.
+- Kept the schedule weekday hint beneath Date and timezone hint beneath Start Time in a smaller, tighter style.
+- Reduced the spacing and padding of the ROOC schedule/capacity summary strip.
+- Kept responsive stacking on smaller screens and retained the existing RO3 conditional fields and event-creation behavior.
+- No schema or database migration changes.
+
+**Commit:** `4bac1c4026ea0efa0f6aebf1847b76cd9ba483af`
+
+---
+
+
 _Last updated: 2026-11-28 (Asia/Kuala_Lumpur)_
 
 This is the project-wide handoff file. Update it whenever implementation work advances, a decision changes, a validation run completes, or work is paused. Keep it concise enough to scan, but specific enough that a new ChatGPT conversation can resume without relying on chat history.
