@@ -67,6 +67,7 @@ type PreferredRoster = {
 const EMPTY_FORM = {
   type: "GUILD_LEAGUE" as EventType,
   date: "",
+  time: "",
 };
 
 export default function EventsClient({
@@ -99,6 +100,7 @@ export default function EventsClient({
     useState(EMPTY_FORM);
 
   const [isRo3, setIsRo3] = useState(false);
+  const [timeZone, setTimeZone] = useState("Asia/Bangkok");
   const [eventTypesLoading, setEventTypesLoading] = useState(true);
   const [eventTypesError, setEventTypesError] = useState<string | null>(null);
   const [customEventTypes, setCustomEventTypes] = useState<{ id: string; name: string; weekdays: number[]; startTime: string; timeZone: string; battlefieldCount: number; partiesPerBattlefield: number }[]>([]);
@@ -204,6 +206,7 @@ export default function EventsClient({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not load event configuration.");
       setIsRo3(Boolean(result.isRo3));
+      setTimeZone(typeof result.timeZone === "string" && result.timeZone ? result.timeZone : Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Bangkok");
       setCustomEventTypes(Array.isArray(result.eventTypes) ? result.eventTypes.filter((item: { active: boolean; weekdays: number[]; startTime: string }) => item.active && item.weekdays.length > 0 && Boolean(item.startTime)) : []);
       setResourceEventTypes(Array.isArray(result.resourceEventTypes) ? result.resourceEventTypes : []);
     } catch (err) {
@@ -230,9 +233,11 @@ export default function EventsClient({
     setSuccess(null);
 
     if (!form.date) {
-      setError(
-        "Select an event date."
-      );
+      setError("Select an event date.");
+      return;
+    }
+    if (!isRo3 && !form.time) {
+      setError("Select an event start time.");
       return;
     }
 
@@ -251,6 +256,8 @@ export default function EventsClient({
           body: JSON.stringify({
             type: isRo3 ? "RO3_CUSTOM" : form.type,
             date: form.date,
+            time: isRo3 ? null : form.time,
+            timeZone: isRo3 ? null : timeZone,
             guildEventTypeId: isRo3 ? selectedGuildEventTypeId : null,
             ro3EventTypeId: isRo3 ? (selectedRo3EventTypeId || null) : null,
           }),
@@ -426,7 +433,7 @@ export default function EventsClient({
                 onSubmit={handleCreate}
                 className="mt-6"
               >
-                <div className="grid gap-5 lg:grid-cols-3">
+                <div className={`grid gap-5 ${isRo3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
                   {/* EVENT TYPE */}
                   <div>
                     <label htmlFor="eventType" className="hmdl-label">Event Type</label>
@@ -482,6 +489,26 @@ export default function EventsClient({
                     />
 
                     {!isRo3 && <p className="mt-2 text-xs text-zinc-600">{getScheduleDescription(form.type)}</p>}
+                  {!isRo3 && (
+                    <div>
+                      <label htmlFor="eventTime" className="hmdl-label">Start Time</label>
+                      <input
+                        id="eventTime"
+                        type="time"
+                        value={form.time}
+                        onChange={(event) => {
+                          setForm({ ...form, time: event.target.value });
+                          setError(null);
+                          setSuccess(null);
+                        }}
+                        disabled={creating}
+                        required
+                        className="hmdl-field mt-2"
+                      />
+                      <p className="mt-2 text-xs text-zinc-600">Times use {timeZone} (guild timezone when configured).</p>
+                    </div>
+                  )}
+
                   </div>
 
                   {/* CREATE */}
@@ -494,6 +521,7 @@ export default function EventsClient({
                         eventTypesLoading ||
                         Boolean(eventTypesError) ||
                         !form.date ||
+                        (!isRo3 && !form.time) ||
                         (isRo3 && !selectedGuildEventTypeId)
                       }
                       className="hmdl-btn hmdl-btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
@@ -854,7 +882,7 @@ function EventCard({
           </span>
 
           <h3 className="mt-4 text-lg font-semibold transition group-hover:text-zinc-300">
-            {formatEventDate(event.date, event.type === "RO3_CUSTOM" ? event.scheduleTimeZone ?? "Asia/Bangkok" : "Asia/Bangkok", event.type === "RO3_CUSTOM")}
+            {formatEventDate(event.date, event.scheduleTimeZone ?? "Asia/Bangkok", Boolean(event.scheduleTimeZone))}
           </h3>
         </div>
 
