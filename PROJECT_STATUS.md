@@ -1,3 +1,91 @@
+# Heimdall — Current Master Status (2026-11-28, Asia/Kuala_Lumpur)
+
+> **Authoritative current snapshot.** This section reconciles the older chronological notes below with the live GitHub state as of 2026-11-28. Historical sections are retained for implementation context, but any older status wording superseded here must not be treated as current.
+
+## Production and merged work
+
+- **Production branch:** `main`
+- **Latest merge:** PR #194, commit `8ae42b24a63d1f25bfe608a4285a37929f7f7d60` — complimentary-to-paid conversion.
+- **Deployment:** Vercel reports the deployment for the latest main commit completed successfully. No database migration was required for PR #194.
+- **PR #193 — Casual plan:** merged as `a702e8c3d108f97b348f90a9e125240496cc9059`. Casual is USD $1.99/month, monthly only, no discounts; CORE features include roster, CTA, Discord reminders, and basic event management. Recruitment requires character name and job; stats are optional and stat reminders are disabled. Resource Suite and automatic/preferred roster generation remain gated. User configured the production Stripe price and applied the migration.
+- **PR #186 — Compact event detail page:** merged as `8f6ff7fe6a13e39c9b236ab3abdfff6838dc4e11`. Includes no back button, compact event header/metadata/attendance, reduced roster density, collapsed raids/allocation/results.
+- **PR #144 — Native RO3 combat simulator migration:** merged as `9f9cf234b59e580bdc80b8009300dacd08613cb7`. The native migration exists, but production cutover/parity review must be checked separately; do not claim complete equivalence or replace the production iframe without explicit approval.
+- **PR #194 — Complimentary-to-paid conversion:** merged as `8ae42b24a63d1f25bfe608a4285a37929f7f7d60`. Guild owners can start paid checkout while complimentary access remains active. Complimentary entitlement is retained until Stripe confirms an ACTIVE/TRIALING paid subscription, then the complimentary row is canceled but retained as history. Abandoned/failed/incomplete checkout preserves complimentary access. No migration required.
+- **Security:** PR #184 remediation for findings #2–#8 is merged. Security finding #1 (Discord guild ownership verification) remains intentionally untouched per explicit user instruction.
+
+## Current open GitHub work
+
+### Open pull requests requiring review / reconciliation
+- **PR #92 — Phase 38: Member workflow and billing confirmation button consistency.** Open, not merged; old UI-only changes. Check whether still relevant and whether the changes are already superseded by later UI work before deciding to close or revive.
+- **PR #75 — Phase 21: Member Stat Update Workspace.** Open, not merged; old UI refinement. Compare against current member OCR/stat update UI and issue #8 before deciding whether to revive, split, or close.
+- Do not merge either PR blindly; they have been open since 2026-11-22 and need current-main conflict and relevance checks.
+
+### Open issues
+- **Issue #8 — Public applicant access and existing-member OCR workflow.** Verify Vercel Deployment Protection does not intercept public `/apply/[token]` routes; preserve HMDL Discord auth and invite-token validation. Ensure existing members can discover their OCR/stat update entry point and identity fields are prefilled.
+- **Issue #2 — Guild applicants and reusable ROO scoring.** Implement reusable application links, Discord-authenticated application, OCR/review, current-member comparisons and percentiles, and accept/deny-to-member workflow.
+- **Issue #1 — Improve member OCR.** Improve screenshot parsing for General Stats, Quasi-Stats and Equipment/Notice layouts; distinguish absolute Equipment PDEF/MDEF from percentages; handle clipped PvP DMG Reduction and P DMG Bonus rows; retain review-before-save.
+- **Issue #163 — Complimentary-to-paid conversion.** Product decision and implementation are complete in PR #194. Close/resolve the stale issue after confirming it is still open; it must not remain represented as pending implementation.
+
+## UX and onboarding — current focus
+
+**User instruction (2026-11-28):** proceed with UX and onboarding. Update this master status first, then continue implementation autonomously until a user decision or external configuration is required.
+
+### UX work already completed
+- Compact event detail page audit and implementation are complete in merged PR #186.
+- Existing older open PRs #92 and #75 need review against current main before any merge.
+
+### Onboarding work to deliver
+Create a guided, role-aware first-run onboarding experience for guild management, using the existing product flows rather than duplicating their business logic. The guided journey should cover:
+1. Guild setup and member import.
+2. Invite management and getting members into the guild.
+3. Discord bot/webhook connection and notification verification.
+4. Creating the first event.
+5. Resource setup where the guild's plan includes Resource Suite.
+6. Recruitment/application-link setup.
+
+**Product/UX constraints**
+- Keep guild creation and subscription/plan selection in the existing creation/billing flow; onboarding begins after a guild exists and the user has access.
+- Make the checklist progress-aware: infer completion from persisted configuration/data wherever reliable; do not rely only on a browser-local flag.
+- Role-aware visibility: only show management actions to users with the relevant permission; ordinary members should see member-relevant next steps, not admin setup tasks.
+- Plan-aware steps: Casual guilds must not be prompted to configure gated Resource Suite features or unavailable automatic/preferred roster generation. Explain unavailable steps without leaking gated data or presenting dead-end actions.
+- Each step should deep-link to the existing relevant page/action and preserve current permission checks.
+- Support dismissing/collapsing the guide, but allow users to reopen it. Do not block normal app usage.
+- Provide a compact progress summary after onboarding is completed; avoid persistent oversized banners and excessive vertical space.
+- Use accessible labels, keyboard navigation, responsive layouts, and existing Heimdall visual components/tokens.
+- Avoid schema changes unless persisted onboarding state is demonstrably necessary. Prefer deriving progress from existing guild settings, members, events, Discord configuration, resource setup and recruitment configuration.
+- Do not weaken authorization or public applicant authentication to make onboarding appear complete.
+
+### UX/onboarding implementation plan
+1. Audit current dashboard/home route, guild setup, member import, invite management, Discord integration/settings, event creation, resource setup and recruitment routes. Map each step to actual existing pages and reliable completion signals.
+2. Inspect the existing onboarding/tutorial implementation (if any) and reuse or consolidate it; do not create a competing onboarding system.
+3. Implement a compact guided checklist with role/plan-aware steps and accurate progress.
+4. Add contextual empty states or next-step prompts only where they reduce friction; avoid duplicating the checklist on every page.
+5. Validate Basic, Casual and Total plan visibility, owner/manager/member permissions, empty and partially configured guilds, and mobile/desktop layouts.
+6. Run relevant tests, TypeScript, lint and production build. Open a focused PR; do not merge/deploy without explicit approval.
+
+### UX and onboarding backlog after first-run guide
+- Reconcile PR #92 and #75 with current main; close obsolete work or carry forward only still-valid changes in a fresh PR.
+- Address issue #8 applicant link access and existing-member OCR discoverability.
+- Implement issue #2 recruitment and reusable ROO scoring flow.
+- Improve OCR parser per issue #1.
+- Review the full guild dashboard navigation and page density after the first-run journey is in place.
+
+## Operational / security follow-ups (not blockers for UX implementation)
+
+- Manually verify billing and entitlement journeys for Basic, Casual, Total and complimentary guilds, including abandoned and successful complimentary-to-paid checkout. Use Stripe test mode; do not create real charges without authorization.
+- Complete manual security verification for PR #184 findings #2–#8. Do not modify finding #1 without separate approval.
+- Review rate-limit bucket retention, Discord interaction retry semantics, and Stripe webhook event receipt/idempotency.
+- Keep the production iframe unchanged until native simulator parity evidence is reviewed and explicit cutover is approved.
+- No production database migration or environment-variable change is authorized by this UX/onboarding task.
+
+## Handoff rules
+- Inspect current GitHub state before relying on this file.
+- Update this file in the same branch/PR whenever implementation or validation status materially changes.
+- Continue autonomously through code, tests, and preview validation; stop for user input only when a product decision, account-level Vercel configuration, secret, production migration, merge, or deployment authorization is required.
+- Never claim a deployment, migration, parity result, or manual QA pass without evidence.
+
+---
+
 ## Complimentary-to-paid conversion — 2026-11-28
 
 **Issue:** #163 — Define paid conversion path for guilds with complimentary access.  
