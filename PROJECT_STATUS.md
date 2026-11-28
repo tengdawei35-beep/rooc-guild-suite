@@ -68,15 +68,16 @@ Create a guided, role-aware first-run onboarding experience for guild management
 - Audited the existing onboarding architecture before changing it. The app already has two separate journeys: the guild-level management checklist (`GettingStarted`) for Admin/Manager and the per-user role orientation (`RoleOnboarding`) for Officer/Member. Both already have persisted dismissal/progress models; no new onboarding schema or migration is needed.
 - Updated the management checklist API to derive steps from existing guild data and current permissions:
   - Member setup is complete when active guild members exist; the step links to the directory where members can be imported or added individually.
-  - Management-team setup is shown only to users with `users.manage` and completes when another guild membership exists.
-  - Discord setup links to notification settings and detects configured webhook destinations, Call To Arms webhook, or event notification channel.
+  - Management-team setup is shown only to users with `users.manage` and completes when another Admin, Manager or Officer membership exists (not merely when an ordinary member is added).
+  - Discord setup links to notification settings and detects configured webhook destinations, Call To Arms webhook, or event notification channel. Completion means a destination is configured; the checklist explicitly directs the manager to send a test message, but does not falsely claim the test was persisted/verified.
   - First-event setup is shown only to users with event-management permission.
   - Resource setup is shown only when Resource Suite is entitled and the user can view resources. ROOC completion checks active resources; RO3 completion checks configured seasons (not the legacy ROOC Resource table).
   - Recruitment setup is shown only to users with applicant-management permission and completes when an active application link exists.
   - API now supports both dismiss and reopen; read-only/expired subscriptions cannot mutate onboarding state.
 - Reworked `GettingStarted` into a compact, collapsible checklist with a progress bar, per-step status and direct actions. Dismissed guides can be reopened; completed guides retain a compact progress summary and can be reviewed again.
-- Tightened `RoleOnboarding` for officers and members with a compact layout and collapse/reopen control while retaining its per-user explored-step tracking.
-- Implementation branch: `docs/refresh-project-status-ux-onboarding`. Validation is pending; no PR has been opened yet and no production changes have been made.
+- Tightened `RoleOnboarding` for officers and members with a compact layout and collapse/reopen control while retaining its per-user explored-step tracking. Expired/read-only guilds can still see the correct member/officer dashboard and review their guide, but progress-changing controls are disabled.
+- Implementation branch: `docs/refresh-project-status-ux-onboarding`; draft PR #195 is open. CI/CodeQL are running on the latest changes; no production changes have been made.
+- Corrected the home dashboard role routing to use `auth.originalRole` for selecting the Member portal and Officer/Member guide. This prevents expired users (whose effective role is `READ_ONLY_*`) from being routed into the wrong dashboard and shown the wrong onboarding API.
 - No schema changes or migrations are expected for this onboarding iteration.
 
 ### UX and onboarding backlog after first-run guide
