@@ -797,6 +797,9 @@ function EventSection({
   emptyText,
   rosterView = false,
   preferredView = false,
+  canManageEvents = false,
+  deletingEventId = null,
+  onDeleteEvent,
 }: {
   title: string;
   description: string;
@@ -806,6 +809,9 @@ function EventSection({
   emptyText?: string;
   rosterView?: boolean;
   preferredView?: boolean;
+  canManageEvents?: boolean;
+  deletingEventId?: string | null;
+  onDeleteEvent?: (event: EventItem) => void;
 }) {
   return (
     <section className="mt-10">
@@ -847,12 +853,11 @@ function EventSection({
             <EventCard
               key={event.id}
               event={event}
-              rosterView={
-                rosterView
-              }
-              preferredView={
-                preferredView
-              }
+              rosterView={rosterView}
+              preferredView={preferredView}
+              canManageEvents={canManageEvents}
+              deleting={deletingEventId === event.id}
+              onDelete={onDeleteEvent ? () => onDeleteEvent(event) : undefined}
             />
           ))}
         </div>
@@ -870,77 +875,65 @@ function EventCard({
   past = false,
   rosterView = false,
   preferredView = false,
+  canManageEvents = false,
+  deleting = false,
+  onDelete,
 }: {
   event: EventItem;
   past?: boolean;
   rosterView?: boolean;
   preferredView?: boolean;
+  canManageEvents?: boolean;
+  deleting?: boolean;
+  onDelete?: () => void;
 }) {
-  const actionText =
-    preferredView
-      ? "Open preferred roster →"
-      : rosterView
-        ? "Open rosters →"
-        : "Open event →";
+  const actionText = preferredView
+    ? "Open preferred roster →"
+    : rosterView
+      ? "Open rosters →"
+      : "Open event →";
 
   return (
-    <Link
-      href={`/events/${event.id}`}
-      className="hmdl-event-card group block rounded-2xl border border-zinc-800 bg-zinc-900 p-6 transition hover:border-zinc-600 hover:bg-zinc-900/80"
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div>
+    <article className="hmdl-event-card group rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition hover:border-zinc-600">
+      <div className="flex items-start justify-between gap-3">
+        <Link href={`/events/${event.id}`} className="min-w-0 flex-1">
           <span className="rounded-full border border-zinc-700 bg-zinc-950 px-3 py-1 text-xs text-zinc-400">
             {formatEventType(event.type, event.eventTypeName)}
           </span>
-
           <h3 className="mt-4 text-lg font-semibold transition group-hover:text-zinc-300">
             {formatEventDate(event.date, event.scheduleTimeZone ?? "Asia/Bangkok", Boolean(event.scheduleTimeZone))}
           </h3>
+        </Link>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span className={`rounded-full px-3 py-1 text-xs ${past ? "bg-zinc-800 text-zinc-500" : "bg-emerald-950 text-emerald-400"}`}>
+            {past ? "Completed" : "Upcoming"}
+          </span>
+          {canManageEvents && onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={deleting}
+              aria-label={`Delete ${formatEventType(event.type, event.eventTypeName)} event`}
+              className="rounded-md border border-red-900/70 px-2.5 py-1 text-xs font-medium text-red-300 transition hover:border-red-700 hover:bg-red-950/50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </button>
+          )}
         </div>
-
-        <span
-          className={`rounded-full px-3 py-1 text-xs ${
-            past
-              ? "bg-zinc-800 text-zinc-500"
-              : "bg-emerald-950 text-emerald-400"
-          }`}
-        >
-          {past
-            ? "Completed"
-            : "Upcoming"}
-        </span>
       </div>
 
-      {event.type !== "RO3_CUSTOM" && <div className="mt-6"><EventRules type={event.type} compact /></div>}
+      {event.type !== "RO3_CUSTOM" && <div className="mt-5"><EventRules type={event.type} compact /></div>}
 
-      <div className="mt-6 grid grid-cols-3 gap-3 border-t border-zinc-800 pt-5">
-        <Metric
-          label="Participants"
-          value={
-            event.participationCount
-          }
-        />
-
-        <Metric
-          label="Rosters"
-          value={
-            event.rosterCount
-          }
-        />
-
-        <Metric
-          label="Allocations"
-          value={
-            event.allocationRunCount
-          }
-        />
+      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-zinc-800 pt-4">
+        <Metric label="Participants" value={event.participationCount} />
+        <Metric label="Rosters" value={event.rosterCount} />
+        <Metric label="Allocations" value={event.allocationRunCount} />
       </div>
 
-      <div className="mt-5 text-sm text-zinc-600 transition group-hover:text-zinc-400">
+      <Link href={`/events/${event.id}`} className="mt-4 block text-sm text-zinc-600 transition hover:text-zinc-300">
         {actionText}
-      </div>
-    </Link>
+      </Link>
+    </article>
   );
 }
 
