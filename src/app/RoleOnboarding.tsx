@@ -5,7 +5,7 @@ import { HMDL_MARK } from "@/lib/hmdl-brand";
 import { useEffect, useState } from "react";
 
 type Task = { id: string; title: string; description: string; href: string; action: string; complete: boolean };
-type Journey = { role: "OFFICER" | "MEMBER"; title: string; description: string; tasks: Task[]; completed: number; total: number; dismissed: boolean };
+type Journey = { role: "OFFICER" | "MEMBER"; title: string; description: string; tasks: Task[]; completed: number; total: number; dismissed: boolean; readOnly?: boolean };
 
 export default function RoleOnboarding() {
   const [journey, setJourney] = useState<Journey | null>(null);
@@ -61,7 +61,7 @@ export default function RoleOnboarding() {
   if (journey.dismissed) {
     return <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
       <p className="text-sm text-zinc-400">Your {journey.role === "OFFICER" ? "officer" : "member"} guide is hidden.</p>
-      <button type="button" disabled={busy} onClick={() => void update({ dismissed: false })} className="text-sm font-medium text-amber-300 hover:text-amber-200">Reopen guide</button>
+      <button type="button" disabled={busy || journey.readOnly} onClick={() => void update({ dismissed: false })} className="text-sm font-medium text-amber-300 hover:text-amber-200">Reopen guide</button>
     </div>;
   }
 
@@ -72,7 +72,7 @@ export default function RoleOnboarding() {
         <h2 id="role-onboarding-title" className="mt-1 text-lg font-semibold text-zinc-100">{journey.title}</h2>
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">{journey.description}</p>
       </div>
-      <div className="flex items-center gap-3"><span className="text-xs tabular-nums text-zinc-400">{journey.completed}/{journey.total}</span><button type="button" aria-expanded={expanded} aria-controls="role-onboarding-steps" onClick={() => setExpanded(value => !value)} className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-500">{expanded ? "Collapse" : "View steps"}</button><button type="button" disabled={busy} onClick={() => void update({ dismissed: true })} className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">Hide</button></div>
+      <div className="flex items-center gap-3"><span className="text-xs tabular-nums text-zinc-400">{journey.completed}/{journey.total}</span><button type="button" aria-expanded={expanded} aria-controls="role-onboarding-steps" onClick={() => setExpanded(value => !value)} className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-500">{expanded ? "Collapse" : "View steps"}</button><button type="button" disabled={busy || journey.readOnly} onClick={() => void update({ dismissed: true })} className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">Hide</button></div>
     </div>
 
     <div className="mt-4 flex items-center gap-3">
@@ -89,16 +89,17 @@ export default function RoleOnboarding() {
             <p className="mt-1 text-xs leading-5 text-zinc-500">{task.description}</p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Link href={task.href} className="text-xs font-medium text-indigo-300 hover:text-indigo-200">{task.action} →</Link>
-              <button type="button" disabled={busy} onClick={() => void update({ completedStepIds: task.complete ? journey.tasks.filter((item) => item.complete && item.id !== task.id).map((item) => item.id) : [...journey.tasks.filter((item) => item.complete).map((item) => item.id), task.id] })} className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">{task.complete ? "Mark as not explored" : "Mark as explored"}</button>
+              <button type="button" disabled={busy || journey.readOnly} onClick={() => void update({ completedStepIds: task.complete ? journey.tasks.filter((item) => item.complete && item.id !== task.id).map((item) => item.id) : [...journey.tasks.filter((item) => item.complete).map((item) => item.id), task.id] })} className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">{task.complete ? "Mark as not explored" : "Mark as explored"}</button>
             </div>
           </div>
         </div>
       </article>)}
     </div>}
 
+    {journey.readOnly && <p className="mt-3 text-xs text-amber-300">This guild is read-only until its subscription is renewed. You can review the guide, but cannot update progress.</p>}
     {journey.completed === journey.total && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-900/60 bg-emerald-950/20 p-3">
       <p className="text-sm text-emerald-200">You're all set. You can revisit this guide whenever you need it.</p>
-      <button type="button" disabled={busy} onClick={() => void update({ reset: true })} className="text-xs font-medium text-emerald-200 underline underline-offset-4">Restart guide</button>
+      <button type="button" disabled={busy || journey.readOnly} onClick={() => void update({ reset: true })} className="text-xs font-medium text-emerald-200 underline underline-offset-4">Restart guide</button>
     </div>}
     {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
   </section>;
