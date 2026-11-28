@@ -15,7 +15,6 @@ export default function RoleOnboarding() {
   const [expanded, setExpanded] = useState(true);
 
   async function load(): Promise<boolean> {
-    setLoading(true);
     try {
       const response = await fetch("/api/guild/onboarding/role", { cache: "no-store" });
       const result = await response.json();
@@ -55,7 +54,7 @@ export default function RoleOnboarding() {
   }
 
   if (loading && !journey) return <div className="mb-6 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-400" role="status">Loading your orientation guide…</div>;
-  if (!journey) return <div className="mb-6 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-4"><p role="alert" className="text-sm text-rose-300">{error || "The onboarding guide is unavailable."}</p><button type="button" disabled={loading} onClick={() => void load()} className="mt-3 text-sm font-medium text-indigo-300 underline underline-offset-4 disabled:opacity-50">{loading ? "Retrying…" : "Retry loading guide"}</button></div>;
+  if (!journey) return <div className="mb-6 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-4"><p role="alert" className="text-sm text-rose-300">{error || "The onboarding guide is unavailable."}</p><button type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }} className="mt-3 text-sm font-medium text-indigo-300 underline underline-offset-4 disabled:opacity-50">{loading ? "Retrying…" : "Retry loading guide"}</button></div>;
   const percent = Math.round((journey.completed / journey.total) * 100);
 
   if (journey.dismissed) {
@@ -98,7 +97,7 @@ export default function RoleOnboarding() {
 
     {journey.readOnly && <p className="mt-3 text-xs text-amber-300">This guild is read-only until its subscription is renewed. You can review the guide, but cannot update progress.</p>}
     {journey.completed === journey.total && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-900/60 bg-emerald-950/20 p-3">
-      <p className="text-sm text-emerald-200">You're all set. You can revisit this guide whenever you need it.</p>
+      <p className="text-sm text-emerald-200">You&apos;re all set. You can revisit this guide whenever you need it.</p>
       <button type="button" disabled={busy || journey.readOnly} onClick={() => void update({ reset: true })} className="text-xs font-medium text-emerald-200 underline underline-offset-4">Restart guide</button>
     </div>}
     {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
