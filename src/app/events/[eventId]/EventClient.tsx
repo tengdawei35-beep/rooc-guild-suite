@@ -1218,7 +1218,7 @@ async function loadPreferredRoster() {
               </h2>
 
               <p className="mt-1 text-sm text-zinc-500">
-                "Generate a roster automatically, or create a blank roster and assign members manually."
+                Generate a roster automatically, or create a blank roster and assign members manually.
               </p>
             </div>
 
@@ -1701,7 +1701,7 @@ function PartyCard({
   onRosterJobSaved,
 }: {
   party: RosterParty;
-canEdit: boolean;
+  canEdit: boolean;
   editing: boolean;
   draggedAssignmentId: string | null;
   movingAssignmentId: string | null;
