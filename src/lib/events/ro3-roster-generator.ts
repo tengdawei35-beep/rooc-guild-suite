@@ -75,7 +75,18 @@ export async function generateRo3Roster(input: GenerateRo3RosterInput) {
       if (status) return status === "AVAILABLE";
       return participation.get(member.id) ?? true;
     })
-    .map(({ leaveDates: _leaveDates, ...member }) => member);
+    .map((member) => ({
+      id: member.id,
+      characterName: member.characterName,
+      job: member.job,
+      guildPercentile: member.guildPercentile,
+      tankScore: member.tankScore,
+      tankPercentile: member.tankPercentile,
+      dpsScore: member.dpsScore,
+      dpsPercentile: member.dpsPercentile,
+      pvpScore: member.pvpScore,
+      pvpPercentile: member.pvpPercentile,
+    }));
 
   const parties: GeneratedParty[] = [];
   for (let battlefield = 1; battlefield <= battlefieldCount; battlefield++) {
