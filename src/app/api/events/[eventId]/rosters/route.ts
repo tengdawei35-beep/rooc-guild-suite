@@ -790,6 +790,12 @@ export async function POST(
           continue;
         }
 
+        // Member-created Preferred Parties are the highest-priority
+        // placement preference, so a saved template cannot overwrite them.
+        if (party.slots[slotIndex]?.member) {
+          continue;
+        }
+
         const member =
           remaining.get(
             preferredMember.memberId
