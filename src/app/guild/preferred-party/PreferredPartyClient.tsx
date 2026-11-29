@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 
 type PartyMember = { memberId: string; characterName: string | null; job: string | null; joinedAt: string };
 type Candidate = { id: string; characterName: string | null; job: string | null };
+type ManagementParty = { id: string; createdByMemberId: string; creatorName: string | null; members: PartyMember[] };
 type PartyData = {
+  managementView?: boolean;
+  parties?: ManagementParty[];
   ownMemberId: string;
   party: { id: string; createdByMemberId: string; isCreator: boolean; members: PartyMember[] } | null;
   candidates: Candidate[];
@@ -76,6 +79,51 @@ export default function PreferredPartyClient() {
       <main className="hmdl-management min-h-screen text-white">
         <div className="hmdl-page">
           <p className="text-sm text-zinc-400">Loading Preferred Party…</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (data?.managementView) {
+    return (
+      <main className="hmdl-management min-h-screen text-white">
+        <div className="hmdl-page">
+          <section className="space-y-5">
+            <header>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">Guild coordination</p>
+              <h1 className="mt-1 text-2xl font-semibold text-white">Preferred Parties</h1>
+              <p className="mt-2 max-w-2xl text-sm text-zinc-400">Overview of all member-created Preferred Parties in your guild. This management view is read-only.</p>
+            </header>
+            {error && <div role="alert" className="rounded-lg border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-300">{error}</div>}
+            {(data.parties ?? []).length === 0 ? (
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <h2 className="text-base font-medium text-white">No Preferred Parties yet</h2>
+                <p className="mt-1 text-sm text-zinc-400">Preferred Parties created by guild members will appear here.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 xl:grid-cols-2">
+                {(data.parties ?? []).map((party) => (
+                  <article key={party.id} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-semibold text-white">{party.creatorName || "Unnamed creator"}’s party</h2>
+                        <p className="mt-1 text-xs text-zinc-500">{party.members.length} member{party.members.length === 1 ? "" : "s"}</p>
+                      </div>
+                      <span className="rounded-full border border-zinc-700 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Read only</span>
+                    </div>
+                    <ul className="mt-3 divide-y divide-zinc-800">
+                      {party.members.map((member) => (
+                        <li key={member.memberId} className="flex items-center justify-between gap-3 py-2.5">
+                          <span className="truncate text-sm text-zinc-100">{member.characterName || "Unnamed character"}{member.memberId === party.createdByMemberId ? <span className="ml-2 text-[10px] uppercase tracking-wide text-cyan-400">Creator</span> : null}</span>
+                          <span className="shrink-0 text-xs text-zinc-500">{member.job || "Job not set"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </main>
     );
