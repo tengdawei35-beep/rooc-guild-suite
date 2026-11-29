@@ -1579,7 +1579,6 @@ function RosterCard({
   onDrop,
   onEmptySlotClick,
   onRemoveMember,
-  onMoveMember,
   rosterJobOverrides,
   onRosterJobSaved,
   defaultExpanded,
@@ -1600,7 +1599,6 @@ function RosterCard({
   onDrop: (targetPartyId: string, targetSlotNumber: number, assignmentId?: string) => void;
   onEmptySlotClick: (partyId: string, slotNumber: number) => void;
   onRemoveMember: (assignmentId: string) => void;
-  onMoveMember: (assignmentId: string, targetPartyId: string, targetSlotNumber: number) => void;
   rosterJobOverrides: Record<string, string | null>;
   onRosterJobSaved: (
     assignmentId: string,
@@ -1665,7 +1663,6 @@ function RosterCard({
                       onDrop={onDrop}
                       onEmptySlotClick={onEmptySlotClick}
                       onRemoveMember={onRemoveMember}
-                      onMoveMember={onMoveMember}
                       rosterJobOverrides={rosterJobOverrides}
                       onRosterJobSaved={onRosterJobSaved}
                     />
