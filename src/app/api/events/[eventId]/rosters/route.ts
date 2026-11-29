@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyRosterUpdate } from "@/lib/discord-notifications";
 import { localDateKey } from "@/lib/events/attendance-leave-sync";
 import { generateRo3Roster } from "@/lib/events/ro3-roster-generator";
+import { buildPreferredPartyCohorts } from "@/lib/events/preferred-party-core";
 
 import {
   getCurrentAuth,
@@ -560,12 +561,11 @@ export async function POST(
       select: { partyId: true, memberId: true },
     });
 
-    const preferredPartyGroups = new Map<string, string[]>();
-    for (const membership of preferredPartyMemberships) {
-      const group = preferredPartyGroups.get(membership.partyId) ?? [];
-      group.push(membership.memberId);
-      preferredPartyGroups.set(membership.partyId, group);
-    }
+    const preferredPartyGroups = buildPreferredPartyCohorts(
+      preferredPartyMemberships,
+      eventAvailableMembers.map((member) => member.id),
+      PARTY_SIZE,
+    );
 
     // ==========================================================
     // LOAD PREFERRED ROSTER
@@ -706,7 +706,7 @@ export async function POST(
     let preferredPartyGroupsPlaced = 0;
     let preferredPartyMembersPlaced = 0;
 
-    for (const memberIds of preferredPartyGroups.values()) {
+    for (const memberIds of preferredPartyGroups) {
       const cohort = memberIds
         .slice(0, PARTY_SIZE)
         .map((memberId) => remaining.get(memberId))
