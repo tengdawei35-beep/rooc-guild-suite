@@ -37,3 +37,30 @@ test("transfers creator ownership to the earliest remaining member", () => {
   );
   assert.equal(getPreferredPartySuccessor([{ memberId: "creator" }], "creator"), null);
 });
+
+
+test("classifies the RO3 party roles using the explicit job variants", async () => {
+  const { getRo3PartyRole } = await import("./preferred-party-core");
+  assert.equal(getRo3PartyRole("Royal Guard (Tank)"), "TANK");
+  assert.equal(getRo3PartyRole("Rune Knight (Tank)"), "TANK");
+  assert.equal(getRo3PartyRole("Archbishop"), "ARCHBISHOP");
+  assert.equal(getRo3PartyRole("Royal Guard (DPS)"), "DPS");
+  assert.equal(getRo3PartyRole("Rune Knight (DPS)"), "DPS");
+  assert.equal(getRo3PartyRole("Ranger"), "DPS");
+});
+
+test("fills RO3 party composition deficits without moving preferred members", async () => {
+  const { selectRo3RoleBalancedMember } = await import("./preferred-party-core");
+  const preferred = [
+    { id: "preferred-dps", job: "Ranger", pvpScore: 90 },
+  ];
+  const candidates = [
+    { id: "best-dps", job: "Ranger", pvpScore: 100 },
+    { id: "tank", job: "Royal Guard (Tank)", pvpScore: 70 },
+    { id: "archbishop", job: "Archbishop", pvpScore: 60 },
+  ];
+
+  assert.equal(selectRo3RoleBalancedMember(preferred, candidates)?.id, "tank");
+  assert.equal(selectRo3RoleBalancedMember([...preferred, candidates[1]], candidates)?.id, "archbishop");
+  assert.equal(selectRo3RoleBalancedMember([...preferred, candidates[1], candidates[2]], candidates)?.id, "best-dps");
+});
