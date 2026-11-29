@@ -1708,7 +1708,7 @@ function PartyCard({
   removingAssignmentId: string | null;
   onDragStart: (assignmentId: string) => void;
   onDragEnd: () => void;
-  onDrop: (targetPartyId: string, targetSlotNumber: number) => void;
+  onDrop: (targetPartyId: string, targetSlotNumber: number, assignmentId?: string) => void;
   onEmptySlotClick: (partyId: string, slotNumber: number) => void;
   onRemoveMember: (assignmentId: string) => void;
   eventId: string;
