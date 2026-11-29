@@ -34,7 +34,7 @@ export default function PreferredPartyClient() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
 
   async function mutate(action: "create" | "add" | "remove", memberId?: string) {
     try {
