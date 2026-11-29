@@ -77,7 +77,6 @@ export async function generateRo3Roster(input: GenerateRo3RosterInput) {
     })
     .map(({ leaveDates: _leaveDates, ...member }) => member);
 
-  const availableById = new Map(available.map((member) => [member.id, member]));
   const parties: GeneratedParty[] = [];
   for (let battlefield = 1; battlefield <= battlefieldCount; battlefield++) {
     for (let partyNumber = 1; partyNumber <= partiesPerBattlefield; partyNumber++) {
