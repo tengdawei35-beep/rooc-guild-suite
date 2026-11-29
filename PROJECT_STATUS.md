@@ -452,3 +452,52 @@ At the start of a new implementation session:
 - Vercel Preview Comments reports no unresolved feedback. The Vercel deployment status itself says “Canceled by Ignored Build Step”; this is not a preview deployment success and should not be represented as one.
 - Branch-level implementation and automated validation are complete for this iteration. Remaining production-readiness actions are configuration/operational: configure the Stripe Casual monthly Price ID, review the preview manually, obtain explicit merge approval, then separately authorize production migration/deployment.
 - PR #193 remains draft and unmerged. No production migration, production environment change, or deployment has been performed.
+
+
+## Guild Preferred Parties and automated roster generation — Issue #197
+
+**Branch:** `feat/preferred-parties-roster-generation`  
+**Status:** Implementation in progress; draft PR/CI validation pending. No production migration or deployment performed.
+
+### Implemented on feature branch
+- Added `GuildPreferredParty` and `GuildPreferredPartyMember` Prisma models.
+- Added a unique database constraint on `GuildPreferredPartyMember.memberId`, preventing one guild member from joining multiple Preferred Parties.
+- Added migration `20261129010000_add_guild_preferred_parties`.
+- Added self-service API for creating a party, adding/removing members, viewing current party/candidates, and leaving.
+- Creator ownership transfers to the earliest-joined remaining member when the creator leaves; an empty party is deleted.
+- Membership writes are transactional and use serializable isolation; unique/serialization conflicts return a conflict response.
+- Added the member-facing Preferred Party page and navigation links for members and management.
+- Integrated member-created Preferred Party cohesion as the first placement pass in the ROOC generator, ahead of saved PreferredRoster templates and existing ranking/balancing. Placement is skipped when it would make the existing ROOC role requirements impossible to satisfy.
+- Prevented saved PreferredRoster placements from overwriting members already placed by their Preferred Party.
+- Added a separate RO3 generation path that uses event-configured battlefield/party capacity, active + eligible members, attendance/leave state, member Preferred Parties, optional saved RO3 PreferredRoster templates, and persisted RO3 PvP scores. It does not invoke ROOC scoring formulas.
+- Exposed automatic and preferred roster generation controls for RO3 custom events.
+
+### Validation and remaining work
+- Run full CI: Prisma Client generation/schema validation, TypeScript, ESLint, production build and tests.
+- Add focused automated tests for membership ownership transfer, one-party-per-member concurrency, ROOC role-feasibility placement, and RO3 grouping/capacity.
+- Review the RO3 fallback ranking and confirm the intended RO3 party role-composition policy. The current RO3 generator deliberately does not invent mandatory role counts; it uses persisted RO3 PvP score after Preferred Party and saved-template placement.
+- Verify RO3 manual roster workflows and ROOC generation regression behavior in preview.
+- Review whether the member-facing page should show party cohesion indicators in the generated roster cards.
+- Do not merge, apply the migration to production, or deploy until validation passes and explicitly authorized.
+
+### Preferred Party validation update — 2026-11-29
+- GitHub Actions CI passed on commit `c9a910f02927837d0c15fa7124556d45e96b6abf`: dependency audit, security upload tests, combat engine tests, billing tests, Prisma Client generation, migration application, TypeScript, RO3 scoring tests/report, changed-file ESLint, and production build.
+- CodeQL passed with no new alerts.
+- Vercel commit status reports success. Manual authenticated preview QA has not yet been performed.
+- The initial CI attempt exposed an existing AppShell effect lint error after that file became part of the changed-file set; the navigation close effect was adjusted to defer the state update, and the subsequent full CI passed.
+- **Still not production-ready:** run authenticated browser checks for member self-service and both game generators; confirm RO3 party role-composition policy. Current RO3 generator intentionally uses stored RO3 PvP scores for fallback ranking and does not impose unconfirmed role quotas.
+- PR #198 remains draft and unmerged. No production migration or deployment has been performed.
+
+- Added shared pure helpers for filtering/grouping available Preferred Party members and selecting the next-longest-standing owner, with unit coverage for availability filtering, party separation, five-player cap, and ownership succession. CI now runs `npm run test:preferred-party`; this test passed in run `46264410423`.
+
+
+### RO3 role composition decision and implementation — 2026-11-29
+
+- User confirmed the target composition for RO3 parties: **1 Tank + 1 Archbishop + 3 DPS**.
+- Added explicit role classification using the master job variants: jobs ending in `(Tank)` are Tank; `Archbishop` is support; all other jobs (including `Royal Guard (DPS)` and `Rune Knight (DPS)`) are DPS.
+- Updated the RO3 generator so Preferred Party assignments remain first, saved PreferredRoster assignments remain next in PREFERRED mode, and only unfilled slots are then selected to satisfy the 1/1/3 role target using persisted PvP score within each role.
+- If a target role is unavailable, the generator fills that slot with the highest remaining persisted PvP score rather than leaving capacity unused. Existing preferred assignments are never moved to satisfy composition.
+- Added unit coverage for role classification and role-balanced selection with pre-filled preferred members.
+- Implementation commits: `2f6b939` (role helper), `14c9551` (tests), `fc02085` (RO3 generator integration).
+- **Validation pending** on these latest commits: full CI/CodeQL and Vercel status. The earlier successful run predates this role-composition change and does not validate it.
+- PR #198 remains draft and unmerged. No production migration or deployment has been performed.

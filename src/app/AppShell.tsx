@@ -73,7 +73,8 @@ export default function AppShell({
   }, [mobileOpen]);
 
   useEffect(() => {
-    setMobileOpen(false);
+    const timer = window.setTimeout(() => setMobileOpen(false), 0);
+    return () => window.clearTimeout(timer);
   }, [pathname, searchParams]);
   const isMemberPortal = role === "MEMBER";
 
@@ -89,6 +90,7 @@ export default function AppShell({
         { label: "Events", href: "/events", icon: "▦" },
         { label: "Call To Arms", href: "/guild/calls", icon: "⌁" },
         { label: "Guild members", href: "/guild/members", icon: "♧" },
+        { label: "Preferred Party", href: "/guild/preferred-party", icon: "♙" },
         ...(ownMemberId ? [{ label: "My profile", href: `/guild/members/${ownMemberId}`, icon: "◎" }] : []),
       ],
     },
@@ -109,7 +111,7 @@ export default function AppShell({
     {
       label: "PEOPLE",
       items: [
-        ...(roleCan("members.view") ? [{ label: "Members", href: "/guild/members", icon: "♧" }] : []),
+        ...(roleCan("members.view") ? [{ label: "Members", href: "/guild/members", icon: "♧" }, { label: "Preferred Parties", href: "/guild/preferred-party", icon: "♙" }] : []),
         ...(roleCan("applicants.view") ? [{ label: "Recruitment", href: "/guild/applicants", icon: "＋" }] : []),
         ...(["ADMIN", "MANAGER"].includes(role) ? [{ label: "Applicant watchlist", href: "/guild/applicant-watchlist", icon: "◉" }] : []),
         ...(roleCan("users.view") ? [{ label: "Users & roles", href: "/guild/users", icon: "◎" }] : []),

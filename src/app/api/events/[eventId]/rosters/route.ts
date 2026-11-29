@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyRosterUpdate } from "@/lib/discord-notifications";
 import { localDateKey } from "@/lib/events/attendance-leave-sync";
+import { generateRo3Roster } from "@/lib/events/ro3-roster-generator";
+import { buildPreferredPartyCohorts } from "@/lib/events/preferred-party-core";
 
 import {
   getCurrentAuth,
@@ -196,6 +198,9 @@ export async function POST(
           type: true,
           date: true,
           scheduleTimeZone: true,
+          eventTypeName: true,
+          battlefieldCount: true,
+          partiesPerBattlefield: true,
           guild: { select: { gameType: true } },
         },
       });
@@ -239,13 +244,20 @@ export async function POST(
       );
     }
 
-    // Automatic/preferred roster generation depends on ROOC-only scoring.
-    // Never run those formulas against RO3 member records.
+    // RO3 uses its own generator and persisted RO3 score fields. It never
+    // enters the ROOC metrics/scoring pipeline below.
     if (event.guild.gameType === "RO3") {
-      return NextResponse.json(
-        { error: "Automatic roster generation is not available for RO3 until RO3 scoring is configured. You can still create and edit a roster manually." },
-        { status: 409 }
-      );
+      const result = await generateRo3Roster({
+        eventId: event.id,
+        guildId: event.guildId,
+        eventName: event.eventTypeName,
+        eventDate: event.date,
+        scheduleTimeZone: event.scheduleTimeZone,
+        battlefieldCount: event.battlefieldCount,
+        partiesPerBattlefield: event.partiesPerBattlefield,
+        mode,
+      });
+      return NextResponse.json(result, { status: 201 });
     }
 
     const eventType =
@@ -536,6 +548,26 @@ export async function POST(
       );
 
     // ==========================================================
+    // LOAD MEMBER-CREATED PREFERRED PARTIES
+    // ==========================================================
+    // Separate from management-authored PreferredRoster templates.
+    // This membership snapshot remains consistent for this generation request.
+    const preferredPartyMemberships = await prisma.guildPreferredPartyMember.findMany({
+      where: {
+        party: { guildId: event.guildId },
+        memberId: { in: eventAvailableMembers.map((member) => member.id) },
+      },
+      orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+      select: { partyId: true, memberId: true },
+    });
+
+    const preferredPartyGroups = buildPreferredPartyCohorts(
+      preferredPartyMemberships,
+      eventAvailableMembers.map((member) => member.id),
+      PARTY_SIZE,
+    );
+
+    // ==========================================================
     // LOAD PREFERRED ROSTER
     // ==========================================================
 
@@ -662,6 +694,66 @@ export async function POST(
     }
 
     // ==========================================================
+    // PASS 0
+    //
+    // KEEP MEMBER-CREATED PREFERRED PARTIES TOGETHER FIRST.
+    // Preferred Party cohesion takes precedence over saved template
+    // placement and the existing ranking/balancing preferences, but
+    // only when the cohort can still satisfy the ROOC party role rules.
+    // For groups larger than one party, the earliest-joined five are
+    // considered together; remaining members flow through normal generation.
+    // ==========================================================
+    let preferredPartyGroupsPlaced = 0;
+    let preferredPartyMembersPlaced = 0;
+
+    for (const memberIds of preferredPartyGroups) {
+      const cohort = memberIds
+        .slice(0, PARTY_SIZE)
+        .map((memberId) => remaining.get(memberId))
+        .filter((member): member is RankedMember => Boolean(member));
+
+      if (cohort.length < 2) continue;
+
+      const targetParty = parties.find((party) => {
+        // Keep distinct Preferred Parties in separate in-game parties.
+        if (party.slots.some((slot) => slot.member !== null)) return false;
+        const emptySlots = party.slots.filter((slot) => slot.member === null).length;
+        if (emptySlots < cohort.length) return false;
+
+        const currentMembers = party.slots
+          .filter((slot) => slot.member !== null)
+          .map((slot) => slot.member!);
+        const proposedMembers = [...currentMembers, ...cohort];
+        const roleCounts = countRoles(proposedMembers);
+        const requiredRoles = getRequiredRoles(roleCounts);
+        const remainingCandidates = [...remaining.values()].filter(
+          (candidate) => !cohort.some((member) => member.id === candidate.id)
+        );
+        const requiredSlots = requiredRoles.reduce((total, role) => {
+          const targetCount = role === "DPS" ? 2 : 1;
+          const needed = Math.max(0, targetCount - roleCounts[role]);
+          const available = remainingCandidates.filter(
+            (candidate) => getPreferredRole(candidate) === role
+          ).length;
+          return total + (available >= needed ? needed : PARTY_SIZE + 1);
+        }, 0);
+
+        return requiredSlots <= emptySlots - cohort.length;
+      });
+
+      if (!targetParty) continue;
+
+      for (const member of cohort) {
+        const slotIndex = targetParty.slots.findIndex((slot) => slot.member === null);
+        if (slotIndex < 0) break;
+        targetParty.slots[slotIndex] = { member, preferred: true };
+        remaining.delete(member.id);
+        preferredPartyMembersPlaced++;
+      }
+      preferredPartyGroupsPlaced++;
+    }
+
+    // ==========================================================
     // PASS 1
     //
     // APPLY PREFERRED ROSTER
@@ -697,6 +789,12 @@ export async function POST(
           slotIndex >=
             PARTY_SIZE
         ) {
+          continue;
+        }
+
+        // Member-created Preferred Parties are the highest-priority
+        // placement preference, so a saved template cannot overwrite them.
+        if (party.slots[slotIndex]?.member) {
           continue;
         }
 
@@ -1311,6 +1409,12 @@ export async function POST(
           usedPreferredRoster:
             preferredParties.length >
             0,
+
+          usedPreferredParty:
+            preferredPartyMembersPlaced > 0,
+
+          preferredPartyGroupsPlaced,
+          preferredPartyMembersPlaced,
 
           partyStats,
         },

@@ -47,6 +47,8 @@ jobs:
         run: npm run test:combat-engine
       - name: Billing entitlement regression tests
         run: npm run test:billing
+      - name: Preferred Party core regression tests
+        run: npm run test:preferred-party
       - name: Generate Prisma Client
         run: npx prisma generate
       - name: Apply migrations

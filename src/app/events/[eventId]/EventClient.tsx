@@ -1218,18 +1218,18 @@ async function loadPreferredRoster() {
               </h2>
 
               <p className="mt-1 text-sm text-zinc-500">
-                {data.event.type === "RO3_CUSTOM" ? "Create a manual roster using the configured battlefield and party capacity, then assign members." : "Generate and manually adjust event rosters."}
+                {data.event.type === "RO3_CUSTOM" ? "Generate a roster automatically or create one manually using the configured battlefield and party capacity." : "Generate and manually adjust event rosters."}
               </p>
             </div>
 
             {canEditRosters && (
               <div className="flex flex-wrap gap-2">
-                {data.event.type === "RO3_CUSTOM" ? (
+                <>
+                {data.event.type === "RO3_CUSTOM" && (
                   <button type="button" onClick={createManualRoster} disabled={creatingManualRoster} className="hmdl-btn hmdl-btn-primary rounded-lg px-3 py-2 text-xs font-medium transition disabled:cursor-wait disabled:opacity-50">
                     {creatingManualRoster ? "Creating..." : "Create Manual Roster"}
                   </button>
-                ) : (
-                <>
+                )}
                 <button
                   type="button"
                   onClick={saveRosterAsPreferred}
@@ -1274,7 +1274,6 @@ async function loadPreferredRoster() {
                     : "Generate Roster"}
                 </button>
                 </>
-                )}
               </div>
             )}
           </div>
@@ -1650,7 +1649,7 @@ function RosterCard({
       </div>
 
       {isExpanded && <>
-      <p className="mt-2 pl-5 text-[11px] text-zinc-600">{roster.generationMode === "AUTOMATIC" ? "Automatic" : "Manual"}</p>
+      <p className="mt-2 pl-5 text-[11px] text-zinc-600">{roster.generationMode === "AUTOMATIC" ? "Automatic" : roster.generationMode === "PREFERRED" ? "Preferred" : "Manual"}</p>
 
       {editing && (
         <div className="mt-4 rounded-lg border border-blue-900/50 bg-blue-950/20 px-4 py-3 text-xs text-blue-400">
