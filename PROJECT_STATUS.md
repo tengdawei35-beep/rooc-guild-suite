@@ -485,5 +485,7 @@ At the start of a new implementation session:
 - CodeQL passed with no new alerts.
 - Vercel commit status reports success. Manual authenticated preview QA has not yet been performed.
 - The initial CI attempt exposed an existing AppShell effect lint error after that file became part of the changed-file set; the navigation close effect was adjusted to defer the state update, and the subsequent full CI passed.
-- **Still not production-ready:** run authenticated browser checks for member self-service and both game generators; add feature-specific regression tests; confirm RO3 party role-composition policy. Current RO3 generator intentionally uses stored RO3 PvP scores for fallback ranking and does not impose unconfirmed role quotas.
+- **Still not production-ready:** run authenticated browser checks for member self-service and both game generators; confirm RO3 party role-composition policy. Current RO3 generator intentionally uses stored RO3 PvP scores for fallback ranking and does not impose unconfirmed role quotas.
 - PR #198 remains draft and unmerged. No production migration or deployment has been performed.
+
+- Added shared pure helpers for filtering/grouping available Preferred Party members and selecting the next-longest-standing owner, with unit coverage for availability filtering, party separation, five-player cap, and ownership succession. CI now runs `npm run test:preferred-party`; this test passed in run `46264410423`.
