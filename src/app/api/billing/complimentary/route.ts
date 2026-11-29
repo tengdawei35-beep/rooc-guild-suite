@@ -9,14 +9,13 @@ export async function POST(request: Request) {
     const user = await getCurrentPlatformUser();
     if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-    const body = await request.json() as { planId?: string; guildName?: string; discordGuildId?: string; gameType?: unknown };
-    const planId = body.planId?.trim();
+    const body = await request.json() as { guildName?: string; discordGuildId?: string; gameType?: unknown };
     const guildName = body.guildName?.trim();
     const discordGuildId = body.discordGuildId?.trim();
     const gameType = body.gameType;
 
-    if (!planId || !guildName || !discordGuildId || !isGameType(gameType)) {
-      return NextResponse.json({ error: "PLAN_AND_GUILD_DETAILS_REQUIRED" }, { status: 400 });
+    if (!guildName || !discordGuildId || !isGameType(gameType)) {
+      return NextResponse.json({ error: "GUILD_DETAILS_REQUIRED" }, { status: 400 });
     }
     if (guildName.length < 2 || guildName.length > 100) {
       return NextResponse.json({ error: "INVALID_GUILD_NAME" }, { status: 400 });
@@ -34,7 +33,7 @@ export async function POST(request: Request) {
 
       const creator = await tx.platformGuildCreator.findUnique({
         where: { discordUserId: user.discordId },
-        select: { active: true, maxGuilds: true, freeMonths: true },
+        select: { active: true, maxGuilds: true, freeMonths: true, complimentaryPlanId: true },
       });
       if (!creator?.active) {
         return { error: "COMPLIMENTARY_ACCESS_NOT_AVAILABLE", status: 403 } as const;
@@ -43,7 +42,9 @@ export async function POST(request: Request) {
       const [ownedGuildCount, existingGuild, plan] = await Promise.all([
         tx.guild.count({ where: { ownerUserId: user.id } }),
         tx.guild.findUnique({ where: { discordGuildId } }),
-        tx.plan.findFirst({ where: { id: planId, active: true }, include: { modules: true } }),
+        creator.complimentaryPlanId
+          ? tx.plan.findFirst({ where: { id: creator.complimentaryPlanId, active: true }, include: { modules: true } })
+          : Promise.resolve(null),
       ]);
 
       if (ownedGuildCount >= creator.maxGuilds) {
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
         return { error: "DISCORD_GUILD_ALREADY_REGISTERED", status: 409 } as const;
       }
       if (!plan) {
-        return { error: "INVALID_PLAN", status: 400 } as const;
+        return { error: "COMPLIMENTARY_PLAN_NOT_CONFIGURED", status: 403 } as const;
       }
 
       const currentPeriodStart = new Date();
