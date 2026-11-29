@@ -715,6 +715,8 @@ export async function POST(
       if (cohort.length < 2) continue;
 
       const targetParty = parties.find((party) => {
+        // Keep distinct Preferred Parties in separate in-game parties.
+        if (party.slots.some((slot) => slot.member !== null)) return false;
         const emptySlots = party.slots.filter((slot) => slot.member === null).length;
         if (emptySlots < cohort.length) return false;
 
