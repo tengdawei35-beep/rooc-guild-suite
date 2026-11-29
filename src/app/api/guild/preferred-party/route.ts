@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentAuth } from "@/lib/auth";
+import { getPreferredPartySuccessor } from "@/lib/events/preferred-party-core";
 
 async function getOwnGuildMember(auth: NonNullable<Awaited<ReturnType<typeof getCurrentAuth>>>) {
   return prisma.guildMember.findFirst({
@@ -193,11 +194,11 @@ export async function DELETE() {
       if (!membership || membership.party.guildId !== auth.guild.id) throw new Error("NOT_IN_PARTY");
 
       if (membership.party.createdByMemberId === ownMember.id) {
-        const successor = membership.party.members.find((entry) => entry.memberId !== ownMember.id);
-        if (successor) {
+        const successorMemberId = getPreferredPartySuccessor(membership.party.members, ownMember.id);
+        if (successorMemberId) {
           await tx.guildPreferredParty.update({
             where: { id: membership.partyId },
-            data: { createdByMemberId: successor.memberId },
+            data: { createdByMemberId: successorMemberId },
           });
           await tx.guildPreferredPartyMember.delete({ where: { id: membership.id } });
         } else {
