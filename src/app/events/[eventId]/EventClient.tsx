@@ -319,18 +319,18 @@ export default function EventClient({
   // GENERATE ROSTER
   // ==========================================================
 
-async function createManualRoster() {
+async function createBlankRoster() {
   if (!data) return;
-  const name = window.prompt("Name this roster", "Main Roster");
+  const name = window.prompt("Name this blank roster", "Main Roster");
   if (!name || !name.trim()) return;
   setCreatingManualRoster(true);
   setError(null);
   try {
     const response = await fetch("/api/events/rosters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, name: name.trim(), generationMode: "MANUAL" }) });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Failed to create manual roster.");
+    if (!response.ok) throw new Error(result.error || "Failed to create blank roster.");
     await loadEvent();
-  } catch (err) { setError(err instanceof Error ? err.message : "Failed to create manual roster."); }
+  } catch (err) { setError(err instanceof Error ? err.message : "Failed to create blank roster."); }
   finally { setCreatingManualRoster(false); }
 }
 
@@ -1218,18 +1218,16 @@ async function loadPreferredRoster() {
               </h2>
 
               <p className="mt-1 text-sm text-zinc-500">
-                {data.event.type === "RO3_CUSTOM" ? "Generate a roster automatically or create one manually using the configured battlefield and party capacity." : "Generate and manually adjust event rosters."}
+                Generate a roster automatically, or create a blank roster and assign members manually.
               </p>
             </div>
 
             {canEditRosters && (
               <div className="flex flex-wrap gap-2">
                 <>
-                {data.event.type === "RO3_CUSTOM" && (
-                  <button type="button" onClick={createManualRoster} disabled={creatingManualRoster} className="hmdl-btn hmdl-btn-primary rounded-lg px-3 py-2 text-xs font-medium transition disabled:cursor-wait disabled:opacity-50">
-                    {creatingManualRoster ? "Creating..." : "Create Manual Roster"}
-                  </button>
-                )}
+                <button type="button" onClick={createBlankRoster} disabled={creatingManualRoster} className="hmdl-btn hmdl-btn-primary rounded-lg px-3 py-2 text-xs font-medium transition disabled:cursor-wait disabled:opacity-50">
+                  {creatingManualRoster ? "Creating..." : "Create Blank Roster"}
+                </button>
                 <button
                   type="button"
                   onClick={saveRosterAsPreferred}
@@ -1346,21 +1344,9 @@ async function loadPreferredRoster() {
                           null
                         )
                       }
-                      onDrop={(
-                        targetPartyId,
-                        targetSlotNumber
-                      ) => {
-                        if (
-                          !draggedAssignmentId
-                        ) {
-                          return;
-                        }
-
-                        moveRosterMember(
-                          draggedAssignmentId,
-                          targetPartyId,
-                          targetSlotNumber
-                        );
+                      onDrop={(targetPartyId, targetSlotNumber, droppedAssignmentId) => {
+                        const assignmentId = droppedAssignmentId || draggedAssignmentId;
+                        if (assignmentId) moveRosterMember(assignmentId, targetPartyId, targetSlotNumber);
                       }}
                       onEmptySlotClick={(
                         partyId,
@@ -1380,7 +1366,6 @@ async function loadPreferredRoster() {
                       onRemoveMember={
                         removeRosterMember
                       }
-                      onMoveMember={moveRosterMember}
                     />
 
                     <RaidManagement
@@ -1594,7 +1579,6 @@ function RosterCard({
   onDrop,
   onEmptySlotClick,
   onRemoveMember,
-  onMoveMember,
   rosterJobOverrides,
   onRosterJobSaved,
   defaultExpanded,
@@ -1612,10 +1596,9 @@ function RosterCard({
   removingAssignmentId: string | null;
   onDragStart: (assignmentId: string) => void;
   onDragEnd: () => void;
-  onDrop: (targetPartyId: string, targetSlotNumber: number) => void;
+  onDrop: (targetPartyId: string, targetSlotNumber: number, assignmentId?: string) => void;
   onEmptySlotClick: (partyId: string, slotNumber: number) => void;
   onRemoveMember: (assignmentId: string) => void;
-  onMoveMember: (assignmentId: string, targetPartyId: string, targetSlotNumber: number) => void;
   rosterJobOverrides: Record<string, string | null>;
   onRosterJobSaved: (
     assignmentId: string,
@@ -1653,7 +1636,7 @@ function RosterCard({
 
       {editing && (
         <div className="mt-4 rounded-lg border border-blue-900/50 bg-blue-950/20 px-4 py-3 text-xs text-blue-400">
-          Drag members between slots, or use each member’s Move to selector to move or swap them without dragging. Click an empty slot to add an unassigned member. Use Remove member to take someone out of the roster. Manual changes override the automatic composition.
+          Drag members between slots to move or swap them. Click an empty slot to add an unassigned member. Use Remove member to take someone out of the roster. Manual changes override the automatic composition.
         </div>
       )}
 
@@ -1680,8 +1663,6 @@ function RosterCard({
                       onDrop={onDrop}
                       onEmptySlotClick={onEmptySlotClick}
                       onRemoveMember={onRemoveMember}
-                      onMoveMember={onMoveMember}
-                      rosterParties={parties}
                       rosterJobOverrides={rosterJobOverrides}
                       onRosterJobSaved={onRosterJobSaved}
                     />
@@ -1716,14 +1697,10 @@ function PartyCard({
   onDrop,
   onEmptySlotClick,
   onRemoveMember,
-  onMoveMember,
-  rosterParties,
   rosterJobOverrides,
   onRosterJobSaved,
 }: {
   party: RosterParty;
-  rosterParties: RosterParty[];
-  onMoveMember: (assignmentId: string, targetPartyId: string, targetSlotNumber: number) => void;
   canEdit: boolean;
   editing: boolean;
   draggedAssignmentId: string | null;
@@ -1731,7 +1708,7 @@ function PartyCard({
   removingAssignmentId: string | null;
   onDragStart: (assignmentId: string) => void;
   onDragEnd: () => void;
-  onDrop: (targetPartyId: string, targetSlotNumber: number) => void;
+  onDrop: (targetPartyId: string, targetSlotNumber: number, assignmentId?: string) => void;
   onEmptySlotClick: (partyId: string, slotNumber: number) => void;
   onRemoveMember: (assignmentId: string) => void;
   eventId: string;
@@ -1765,7 +1742,8 @@ function PartyCard({
               onDrop={(event) => {
                 if (!editing) return;
                 event.preventDefault();
-                onDrop(party.id, slotNumber);
+                const assignmentId = event.dataTransfer.getData("text/plain") || draggedAssignmentId;
+                if (assignmentId) onDrop(party.id, slotNumber, assignmentId);
               }}
               className={`min-h-[58px] rounded-lg border px-3 py-2 transition ${assignment ? "border-zinc-800 bg-zinc-900" : editing ? "border-dashed border-zinc-700 bg-zinc-950 hover:border-zinc-500 hover:bg-zinc-900" : "border-transparent bg-zinc-900/40"} ${draggedAssignmentId === assignment?.id ? "opacity-40" : ""}`}
             >
@@ -1805,30 +1783,7 @@ function PartyCard({
                     />
                   </div>
                   {editing && (
-                    <select
-                      aria-label={`Move ${assignment.member.characterName} to another roster slot`}
-                      value=""
-                      disabled={movingAssignmentId === assignment.id || removingAssignmentId === assignment.id}
-                      onChange={(event) => {
-                        const [targetPartyId, targetSlot] = event.target.value.split(":");
-                        if (targetPartyId && targetSlot) onMoveMember(assignment.id, targetPartyId, Number(targetSlot));
-                      }}
-                      className="max-w-28 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[10px] text-zinc-300"
-                    >
-                      <option value="">Move to…</option>
-                      {rosterParties.flatMap((targetParty) =>
-                        Array.from({ length: 5 }, (_, index) => index + 1)
-                          .filter((targetSlot) => targetParty.id !== party.id || targetSlot !== slotNumber)
-                          .map((targetSlot) => (
-                            <option key={`${targetParty.id}:${targetSlot}`} value={`${targetParty.id}:${targetSlot}`}>
-                              P{targetParty.partyNumber} · Slot {targetSlot}
-                            </option>
-                          ))
-                      )}
-                    </select>
-                  )}
-                  {editing && (
-                    <button type="button" draggable={false} disabled={removingAssignmentId === assignment.id || movingAssignmentId === assignment.id} onClick={(event) => { event.stopPropagation(); if (window.confirm(`Remove ${assignment.member.characterName} from this roster?`)) onRemoveMember(assignment.id); }} className="shrink-0 rounded-md border border-red-900/60 px-2 py-1 text-[10px] text-red-500 transition hover:border-red-700 hover:bg-red-950/50 hover:text-red-400 disabled:cursor-wait disabled:opacity-50">
+                    <button type="button" draggable={false} disabled={removingAssignmentId === assignment.id || movingAssignmentId === assignment.id} onClick={(event) => { event.stopPropagation(); onRemoveMember(assignment.id); }} className="shrink-0 rounded-md border border-red-900/60 px-2 py-1 text-[10px] text-red-500 transition hover:border-red-700 hover:bg-red-950/50 hover:text-red-400 disabled:cursor-wait disabled:opacity-50">
                       {removingAssignmentId === assignment.id ? "Removing..." : "Remove"}
                     </button>
                   )}
