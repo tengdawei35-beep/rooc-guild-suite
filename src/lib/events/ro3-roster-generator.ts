@@ -106,7 +106,7 @@ export async function generateRo3Roster(input: GenerateRo3RosterInput) {
       .map((memberId) => remaining.get(memberId))
       .filter((member): member is AvailableRo3Member => Boolean(member));
     if (cohort.length < 2) continue;
-    const target = parties.find((party) => party.members.length + cohort.length <= PARTY_SIZE);
+    const target = parties.find((party) => party.members.length === 0 && cohort.length <= PARTY_SIZE);
     if (!target) continue;
     for (const member of cohort) {
       target.members.push(member);
