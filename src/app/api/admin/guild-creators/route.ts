@@ -24,16 +24,20 @@ function parsePositiveInt(value: unknown, fallback: number): number | null {
 export async function POST(request: Request) {
   const denied = await requireAdminResponse();
   if (denied) return denied;
-  const body = (await request.json()) as { discordUserId?: string; discordUsername?: string; maxGuilds?: number; freeMonths?: number; active?: boolean };
+  const body = (await request.json()) as { discordUserId?: string; discordUsername?: string; maxGuilds?: number; freeMonths?: number; complimentaryPlanId?: string; active?: boolean };
   const discordUserId = body.discordUserId?.trim();
   const discordUsername = body.discordUsername?.trim();
   const maxGuilds = parsePositiveInt(body.maxGuilds, 1);
   const freeMonths = parsePositiveInt(body.freeMonths, 1);
+  const complimentaryPlanId = body.complimentaryPlanId?.trim();
   if (!discordUserId || !discordUsername) return NextResponse.json({ error: "Discord user ID and username are required." }, { status: 400 });
   if (!maxGuilds) return NextResponse.json({ error: "maxGuilds must be a positive integer." }, { status: 400 });
   if (!freeMonths) return NextResponse.json({ error: "freeMonths must be a positive integer." }, { status: 400 });
+  if (!complimentaryPlanId) return NextResponse.json({ error: "A complimentary plan is required." }, { status: 400 });
+  const plan = await prisma.plan.findFirst({ where: { id: complimentaryPlanId, active: true }, select: { id: true } });
+  if (!plan) return NextResponse.json({ error: "Selected complimentary plan is not active." }, { status: 400 });
   try {
-    const creator = await prisma.platformGuildCreator.create({ data: { discordUserId, discordUsername, maxGuilds, freeMonths, active: body.active ?? true } });
+    const creator = await prisma.platformGuildCreator.create({ data: { discordUserId, discordUsername, maxGuilds, freeMonths, complimentaryPlanId: plan.id, active: body.active ?? true } });
     return NextResponse.json({ creator }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message.includes("Unique constraint")) return NextResponse.json({ error: "This Discord user is already configured as a guild creator." }, { status: 409 });
@@ -51,6 +55,7 @@ export async function PUT(request: Request) {
     discordUsername?: string;
     maxGuilds?: number;
     freeMonths?: number;
+    complimentaryPlanId?: string | null;
     active?: boolean;
   };
 
@@ -65,6 +70,7 @@ export async function PUT(request: Request) {
     discordUsername?: string;
     maxGuilds?: number;
     freeMonths?: number;
+    complimentaryPlanId?: string | null;
     active?: boolean;
   } = {};
 
@@ -96,6 +102,14 @@ export async function PUT(request: Request) {
     }
 
     data.freeMonths = freeMonths;
+  }
+
+  if (body.complimentaryPlanId !== undefined) {
+    const planId = body.complimentaryPlanId?.trim() ?? "";
+    if (!planId) return NextResponse.json({ error: "A complimentary plan is required." }, { status: 400 });
+    const plan = await prisma.plan.findFirst({ where: { id: planId, active: true }, select: { id: true } });
+    if (!plan) return NextResponse.json({ error: "Selected complimentary plan is not active." }, { status: 400 });
+    data.complimentaryPlanId = plan.id;
   }
 
   if (body.active !== undefined) {
