@@ -1218,7 +1218,7 @@ async function loadPreferredRoster() {
               </h2>
 
               <p className="mt-1 text-sm text-zinc-500">
-                {data.event.type === "RO3_CUSTOM" ? "Create a manual roster using the configured battlefield and party capacity, then assign members." : "Generate and manually adjust event rosters."}
+                {data.event.type === "RO3_CUSTOM" ? "Generate a roster automatically or create one manually using the configured battlefield and party capacity." : "Generate and manually adjust event rosters."}
               </p>
             </div>
 
