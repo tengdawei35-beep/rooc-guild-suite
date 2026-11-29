@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notifyRosterUpdate } from "@/lib/discord-notifications";
 import { localDateKey } from "@/lib/events/attendance-leave-sync";
-import { buildPreferredPartyCohorts } from "@/lib/events/preferred-party-core";
+import { buildPreferredPartyCohorts, selectRo3RoleBalancedMember } from "@/lib/events/preferred-party-core";
 
 type GenerateRo3RosterInput = {
   eventId: string;
@@ -157,17 +157,14 @@ export async function generateRo3Roster(input: GenerateRo3RosterInput) {
     }
   }
 
-  // RO3 does not use ROOC scoring formulas. Fill remaining capacity using the
-  // already-persisted RO3 PvP score (with deterministic name/id tie-breaks).
-  const rankedRemaining = [...remaining.values()].sort((a, b) =>
-    (b.pvpScore ?? 0) - (a.pvpScore ?? 0) ||
-    (a.characterName ?? "").localeCompare(b.characterName ?? "") ||
-    a.id.localeCompare(b.id)
-  );
-  let cursor = 0;
+  // RO3 composition target: 1 Tank + 1 Archbishop + 3 DPS.
+  // Preferred Party and saved-template assignments remain untouched; role-aware
+  // selection only fills open slots. If a required role is unavailable, the
+  // highest persisted PvP score is used as the fallback.
   for (const party of parties) {
-    while (party.members.length < PARTY_SIZE && cursor < rankedRemaining.length) {
-      const member = rankedRemaining[cursor++];
+    while (party.members.length < PARTY_SIZE && remaining.size > 0) {
+      const member = selectRo3RoleBalancedMember(party.members, [...remaining.values()]);
+      if (!member) break;
       party.members.push(member);
       remaining.delete(member.id);
     }
