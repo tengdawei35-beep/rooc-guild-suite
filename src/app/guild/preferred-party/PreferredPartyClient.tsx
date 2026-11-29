@@ -71,10 +71,20 @@ export default function PreferredPartyClient() {
     }
   }
 
-  if (loading && !data) return <section className="mx-auto max-w-3xl"><p className="text-sm text-zinc-400">Loading Preferred Party…</p></section>;
+  if (loading && !data) {
+    return (
+      <main className="hmdl-management min-h-screen text-white">
+        <div className="hmdl-page">
+          <p className="text-sm text-zinc-400">Loading Preferred Party…</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <section className="mx-auto max-w-3xl space-y-5">
+    <main className="hmdl-management min-h-screen text-white">
+      <div className="hmdl-page">
+        <section className="space-y-5">
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">Guild coordination</p>
         <h1 className="mt-1 text-2xl font-semibold text-white">Preferred Party</h1>
@@ -126,6 +136,8 @@ export default function PreferredPartyClient() {
           )}
         </div>
       )}
-    </section>
+        </section>
+      </div>
+    </main>
   );
 }
