@@ -270,14 +270,21 @@ async function createRoster(
         eventId: event.id,
         name,
         generationMode: body.generationMode,
-        ...(event.type === "RO3_CUSTOM" && event.battlefieldCount && event.partiesPerBattlefield
-          ? { parties: { create: Array.from({ length: event.battlefieldCount }, (_, index) =>
-              Array.from({ length: event.partiesPerBattlefield! }, (_, partyIndex) => ({
-                battlefield: ("BATTLEFIELD_" + (index + 1)) as any,
-                partyNumber: partyIndex + 1,
-              }))
-            ).flat() } }
-          : {}),
+        parties: {
+          create: (event.type === "RO3_CUSTOM"
+            ? Array.from({ length: event.battlefieldCount ?? 1 }, (_, index) =>
+                Array.from({ length: event.partiesPerBattlefield ?? 1 }, (_, partyIndex) => ({
+                  battlefield: ("BATTLEFIELD_" + (index + 1)) as any,
+                  partyNumber: partyIndex + 1,
+                }))
+              ).flat()
+            : Array.from({ length: EVENT_LIMITS[event.type as keyof typeof EVENT_LIMITS].battlefields }, (_, index) =>
+                Array.from({ length: EVENT_LIMITS[event.type as keyof typeof EVENT_LIMITS].partiesPerBattlefield }, (_, partyIndex) => ({
+                  battlefield: ("BATTLEFIELD_" + (index + 1)) as any,
+                  partyNumber: partyIndex + 1,
+                }))
+              ).flat()),
+        },
       },
     });
 
