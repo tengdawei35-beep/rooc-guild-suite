@@ -452,3 +452,30 @@ At the start of a new implementation session:
 - Vercel Preview Comments reports no unresolved feedback. The Vercel deployment status itself says “Canceled by Ignored Build Step”; this is not a preview deployment success and should not be represented as one.
 - Branch-level implementation and automated validation are complete for this iteration. Remaining production-readiness actions are configuration/operational: configure the Stripe Casual monthly Price ID, review the preview manually, obtain explicit merge approval, then separately authorize production migration/deployment.
 - PR #193 remains draft and unmerged. No production migration, production environment change, or deployment has been performed.
+
+
+## Guild Preferred Parties and automated roster generation — Issue #197
+
+**Branch:** `feat/preferred-parties-roster-generation`  
+**Status:** Implementation in progress; draft PR/CI validation pending. No production migration or deployment performed.
+
+### Implemented on feature branch
+- Added `GuildPreferredParty` and `GuildPreferredPartyMember` Prisma models.
+- Added a unique database constraint on `GuildPreferredPartyMember.memberId`, preventing one guild member from joining multiple Preferred Parties.
+- Added migration `20261129010000_add_guild_preferred_parties`.
+- Added self-service API for creating a party, adding/removing members, viewing current party/candidates, and leaving.
+- Creator ownership transfers to the earliest-joined remaining member when the creator leaves; an empty party is deleted.
+- Membership writes are transactional and use serializable isolation; unique/serialization conflicts return a conflict response.
+- Added the member-facing Preferred Party page and navigation links for members and management.
+- Integrated member-created Preferred Party cohesion as the first placement pass in the ROOC generator, ahead of saved PreferredRoster templates and existing ranking/balancing. Placement is skipped when it would make the existing ROOC role requirements impossible to satisfy.
+- Prevented saved PreferredRoster placements from overwriting members already placed by their Preferred Party.
+- Added a separate RO3 generation path that uses event-configured battlefield/party capacity, active + eligible members, attendance/leave state, member Preferred Parties, optional saved RO3 PreferredRoster templates, and persisted RO3 PvP scores. It does not invoke ROOC scoring formulas.
+- Exposed automatic and preferred roster generation controls for RO3 custom events.
+
+### Validation and remaining work
+- Run full CI: Prisma Client generation/schema validation, TypeScript, ESLint, production build and tests.
+- Add focused automated tests for membership ownership transfer, one-party-per-member concurrency, ROOC role-feasibility placement, and RO3 grouping/capacity.
+- Review the RO3 fallback ranking and confirm the intended RO3 party role-composition policy. The current RO3 generator deliberately does not invent mandatory role counts; it uses persisted RO3 PvP score after Preferred Party and saved-template placement.
+- Verify RO3 manual roster workflows and ROOC generation regression behavior in preview.
+- Review whether the member-facing page should show party cohesion indicators in the generated roster cards.
+- Do not merge, apply the migration to production, or deploy until validation passes and explicitly authorized.
