@@ -10,7 +10,7 @@ export default async function GuildCreatorsAdminPage() {
   if (!admin) redirect("/login");
 
   const [creators, plans, guilds] = await Promise.all([
-    prisma.platformGuildCreator.findMany({ orderBy: { discordUsername: "asc" } }),
+    prisma.platformGuildCreator.findMany({ orderBy: { discordUsername: "asc" }, select: { id: true, discordUserId: true, discordUsername: true, maxGuilds: true, freeMonths: true, complimentaryPlanId: true, active: true } }),
     prisma.plan.findMany({
       where: { active: true },
       orderBy: [{ priceCents: "asc" }, { name: "asc" }],
