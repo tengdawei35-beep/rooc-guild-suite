@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notifyRosterUpdate } from "@/lib/discord-notifications";
 import { localDateKey } from "@/lib/events/attendance-leave-sync";
+import { buildPreferredPartyCohorts } from "@/lib/events/preferred-party-core";
 
 type GenerateRo3RosterInput = {
   eventId: string;
@@ -101,16 +102,15 @@ export async function generateRo3Roster(input: GenerateRo3RosterInput) {
     orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     select: { partyId: true, memberId: true },
   });
-  const groups = new Map<string, string[]>();
-  for (const membership of preferredPartyMemberships) {
-    const group = groups.get(membership.partyId) ?? [];
-    group.push(membership.memberId);
-    groups.set(membership.partyId, group);
-  }
+  const groups = buildPreferredPartyCohorts(
+    preferredPartyMemberships,
+    available.map((member) => member.id),
+    PARTY_SIZE,
+  );
 
   let preferredPartyGroupsPlaced = 0;
   let preferredPartyMembersPlaced = 0;
-  for (const memberIds of groups.values()) {
+  for (const memberIds of groups) {
     // A single RO3 party can contain at most five members. Larger preferred
     // groups keep the earliest-joined five together; the remainder are ranked normally.
     const cohort = memberIds.slice(0, PARTY_SIZE)
