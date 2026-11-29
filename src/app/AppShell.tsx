@@ -73,7 +73,8 @@ export default function AppShell({
   }, [mobileOpen]);
 
   useEffect(() => {
-    setMobileOpen(false);
+    const timer = window.setTimeout(() => setMobileOpen(false), 0);
+    return () => window.clearTimeout(timer);
   }, [pathname, searchParams]);
   const isMemberPortal = role === "MEMBER";
 
