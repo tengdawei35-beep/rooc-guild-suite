@@ -536,6 +536,27 @@ export async function POST(
       );
 
     // ==========================================================
+    // LOAD MEMBER-CREATED PREFERRED PARTIES
+    // ==========================================================
+    // Separate from management-authored PreferredRoster templates.
+    // This membership snapshot remains consistent for this generation request.
+    const preferredPartyMemberships = await prisma.guildPreferredPartyMember.findMany({
+      where: {
+        party: { guildId: event.guildId },
+        memberId: { in: eventAvailableMembers.map((member) => member.id) },
+      },
+      orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+      select: { partyId: true, memberId: true },
+    });
+
+    const preferredPartyGroups = new Map<string, string[]>();
+    for (const membership of preferredPartyMemberships) {
+      const group = preferredPartyGroups.get(membership.partyId) ?? [];
+      group.push(membership.memberId);
+      preferredPartyGroups.set(membership.partyId, group);
+    }
+
+    // ==========================================================
     // LOAD PREFERRED ROSTER
     // ==========================================================
 
@@ -659,6 +680,64 @@ export async function POST(
         member.id,
         member
       );
+    }
+
+    // ==========================================================
+    // PASS 0
+    //
+    // KEEP MEMBER-CREATED PREFERRED PARTIES TOGETHER FIRST.
+    // Preferred Party cohesion takes precedence over saved template
+    // placement and the existing ranking/balancing preferences, but
+    // only when the cohort can still satisfy the ROOC party role rules.
+    // For groups larger than one party, the earliest-joined five are
+    // considered together; remaining members flow through normal generation.
+    // ==========================================================
+    let preferredPartyGroupsPlaced = 0;
+    let preferredPartyMembersPlaced = 0;
+
+    for (const memberIds of preferredPartyGroups.values()) {
+      const cohort = memberIds
+        .slice(0, PARTY_SIZE)
+        .map((memberId) => remaining.get(memberId))
+        .filter((member): member is RankedMember => Boolean(member));
+
+      if (cohort.length < 2) continue;
+
+      const targetParty = parties.find((party) => {
+        const emptySlots = party.slots.filter((slot) => slot.member === null).length;
+        if (emptySlots < cohort.length) return false;
+
+        const currentMembers = party.slots
+          .filter((slot) => slot.member !== null)
+          .map((slot) => slot.member!);
+        const proposedMembers = [...currentMembers, ...cohort];
+        const roleCounts = countRoles(proposedMembers);
+        const requiredRoles = getRequiredRoles(roleCounts);
+        const remainingCandidates = [...remaining.values()].filter(
+          (candidate) => !cohort.some((member) => member.id === candidate.id)
+        );
+        const requiredSlots = requiredRoles.reduce((total, role) => {
+          const targetCount = role === "DPS" ? 2 : 1;
+          const needed = Math.max(0, targetCount - roleCounts[role]);
+          const available = remainingCandidates.filter(
+            (candidate) => getPreferredRole(candidate) === role
+          ).length;
+          return total + (available >= needed ? needed : PARTY_SIZE + 1);
+        }, 0);
+
+        return requiredSlots <= emptySlots - cohort.length;
+      });
+
+      if (!targetParty) continue;
+
+      for (const member of cohort) {
+        const slotIndex = targetParty.slots.findIndex((slot) => slot.member === null);
+        if (slotIndex < 0) break;
+        targetParty.slots[slotIndex] = { member, preferred: true };
+        remaining.delete(member.id);
+        preferredPartyMembersPlaced++;
+      }
+      preferredPartyGroupsPlaced++;
     }
 
     // ==========================================================
@@ -1311,6 +1390,12 @@ export async function POST(
           usedPreferredRoster:
             preferredParties.length >
             0,
+
+          usedPreferredParty:
+            preferredPartyMembersPlaced > 0,
+
+          preferredPartyGroupsPlaced,
+          preferredPartyMembersPlaced,
 
           partyStats,
         },
