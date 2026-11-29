@@ -489,3 +489,15 @@ At the start of a new implementation session:
 - PR #198 remains draft and unmerged. No production migration or deployment has been performed.
 
 - Added shared pure helpers for filtering/grouping available Preferred Party members and selecting the next-longest-standing owner, with unit coverage for availability filtering, party separation, five-player cap, and ownership succession. CI now runs `npm run test:preferred-party`; this test passed in run `46264410423`.
+
+
+### RO3 role composition decision and implementation — 2026-11-29
+
+- User confirmed the target composition for RO3 parties: **1 Tank + 1 Archbishop + 3 DPS**.
+- Added explicit role classification using the master job variants: jobs ending in `(Tank)` are Tank; `Archbishop` is support; all other jobs (including `Royal Guard (DPS)` and `Rune Knight (DPS)`) are DPS.
+- Updated the RO3 generator so Preferred Party assignments remain first, saved PreferredRoster assignments remain next in PREFERRED mode, and only unfilled slots are then selected to satisfy the 1/1/3 role target using persisted PvP score within each role.
+- If a target role is unavailable, the generator fills that slot with the highest remaining persisted PvP score rather than leaving capacity unused. Existing preferred assignments are never moved to satisfy composition.
+- Added unit coverage for role classification and role-balanced selection with pre-filled preferred members.
+- Implementation commits: `2f6b939` (role helper), `14c9551` (tests), `fc02085` (RO3 generator integration).
+- **Validation pending** on these latest commits: full CI/CodeQL and Vercel status. The earlier successful run predates this role-composition change and does not validate it.
+- PR #198 remains draft and unmerged. No production migration or deployment has been performed.
