@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyRosterUpdate } from "@/lib/discord-notifications";
 import { localDateKey } from "@/lib/events/attendance-leave-sync";
+import { generateRo3Roster } from "@/lib/events/ro3-roster-generator";
 
 import {
   getCurrentAuth,
@@ -196,6 +197,9 @@ export async function POST(
           type: true,
           date: true,
           scheduleTimeZone: true,
+          eventTypeName: true,
+          battlefieldCount: true,
+          partiesPerBattlefield: true,
           guild: { select: { gameType: true } },
         },
       });
@@ -239,13 +243,20 @@ export async function POST(
       );
     }
 
-    // Automatic/preferred roster generation depends on ROOC-only scoring.
-    // Never run those formulas against RO3 member records.
+    // RO3 uses its own generator and persisted RO3 score fields. It never
+    // enters the ROOC metrics/scoring pipeline below.
     if (event.guild.gameType === "RO3") {
-      return NextResponse.json(
-        { error: "Automatic roster generation is not available for RO3 until RO3 scoring is configured. You can still create and edit a roster manually." },
-        { status: 409 }
-      );
+      const result = await generateRo3Roster({
+        eventId: event.id,
+        guildId: event.guildId,
+        eventName: event.eventTypeName,
+        eventDate: event.date,
+        scheduleTimeZone: event.scheduleTimeZone,
+        battlefieldCount: event.battlefieldCount,
+        partiesPerBattlefield: event.partiesPerBattlefield,
+        mode,
+      });
+      return NextResponse.json(result, { status: 201 });
     }
 
     const eventType =
