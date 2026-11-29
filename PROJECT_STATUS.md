@@ -479,3 +479,11 @@ At the start of a new implementation session:
 - Verify RO3 manual roster workflows and ROOC generation regression behavior in preview.
 - Review whether the member-facing page should show party cohesion indicators in the generated roster cards.
 - Do not merge, apply the migration to production, or deploy until validation passes and explicitly authorized.
+
+### Preferred Party validation update — 2026-11-29
+- GitHub Actions CI passed on commit `c9a910f02927837d0c15fa7124556d45e96b6abf`: dependency audit, security upload tests, combat engine tests, billing tests, Prisma Client generation, migration application, TypeScript, RO3 scoring tests/report, changed-file ESLint, and production build.
+- CodeQL passed with no new alerts.
+- Vercel commit status reports success. Manual authenticated preview QA has not yet been performed.
+- The initial CI attempt exposed an existing AppShell effect lint error after that file became part of the changed-file set; the navigation close effect was adjusted to defer the state update, and the subsequent full CI passed.
+- **Still not production-ready:** run authenticated browser checks for member self-service and both game generators; add feature-specific regression tests; confirm RO3 party role-composition policy. Current RO3 generator intentionally uses stored RO3 PvP scores for fallback ranking and does not impose unconfirmed role quotas.
+- PR #198 remains draft and unmerged. No production migration or deployment has been performed.
