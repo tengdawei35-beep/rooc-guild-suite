@@ -24,6 +24,7 @@ export async function GET() {
   try {
     const auth = await getCurrentAuth();
     if (!auth) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    if (!auth.subscriptionActive) return NextResponse.json({ error: "SUBSCRIPTION_INACTIVE" }, { status: 403 });
 
     const ownMember = await getOwnGuildMember(auth);
     if (!ownMember) return NextResponse.json({ error: "Your active guild member profile could not be found. Ask guild management to link your Discord account." }, { status: 404 });
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
   try {
     const auth = await getCurrentAuth();
     if (!auth) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    if (!auth.subscriptionActive) return NextResponse.json({ error: "SUBSCRIPTION_INACTIVE" }, { status: 403 });
 
     const ownMember = await getOwnGuildMember(auth);
     if (!ownMember) return NextResponse.json({ error: "Your active guild member profile could not be found. Ask guild management to link your Discord account." }, { status: 404 });
@@ -160,7 +162,7 @@ export async function POST(request: Request) {
     if (message === "MEMBER_NOT_FOUND") return NextResponse.json({ error: "Active guild member not found." }, { status: 404 });
     if (message === "MEMBER_NOT_IN_PARTY") return NextResponse.json({ error: "That player is not in your Preferred Party." }, { status: 404 });
     if (message === "USE_LEAVE_ACTION") return NextResponse.json({ error: "Use the leave action to leave your own Preferred Party." }, { status: 400 });
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return conflict("A player can only belong to one Preferred Party.");
+    if (typeof error === "object" && error !== null && "code" in error && (error.code === "P2002" || error.code === "P2034")) return conflict("A player can only belong to one Preferred Party.");
     console.error("[PREFERRED PARTY] POST failed:", error);
     return NextResponse.json({ error: "Failed to update Preferred Party." }, { status: 500 });
   }
