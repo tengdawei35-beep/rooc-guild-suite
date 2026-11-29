@@ -48,7 +48,7 @@ export type Ro3PartyRole = "TANK" | "ARCHBISHOP" | "DPS";
 export function getRo3PartyRole(job: string | null): Ro3PartyRole {
   const normalized = (job ?? "").trim().toLowerCase();
   if (normalized === "archbishop") return "ARCHBISHOP";
-  if (/\\(tank\\)$/.test(normalized)) return "TANK";
+  if (/\(tank\)$/.test(normalized)) return "TANK";
   return "DPS";
 }
 
