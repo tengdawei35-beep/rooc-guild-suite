@@ -170,6 +170,7 @@ model Guild {
   allocationRuns AllocationRun[]
   events Event[]
   preferredRosters PreferredRoster[]
+  preferredParties GuildPreferredParty[]
   owner User? @relation("GuildOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
   onboardingProgress GuildOnboardingProgress?
   onboardingJourneys GuildRoleOnboardingProgress[]
@@ -258,6 +259,8 @@ model GuildMember {
   eventAttendance EventAttendance[]
   rosterAssignments RosterMember[]
   preferredRosterAssignments PreferredRosterMember[]
+  preferredPartyMembership GuildPreferredPartyMember?
+  createdPreferredParties GuildPreferredParty[] @relation("PreferredPartyCreator")
   ro3PersistentInterests Ro3PersistentInterest[]
   ro3EventOptIns Ro3EventOptIn[]
   ro3QueueEntries Ro3ResourceQueueEntry[]
@@ -542,6 +545,30 @@ model RaidParty {
   @@unique([raidId, partyId])
   @@index([raidId])
   @@index([partyId])
+}
+
+model GuildPreferredParty {
+  id String @id @default(cuid())
+  guildId String
+  createdByMemberId String
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  createdBy GuildMember @relation("PreferredPartyCreator", fields: [createdByMemberId], references: [id], onDelete: Cascade)
+  members GuildPreferredPartyMember[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([guildId, createdAt])
+  @@index([createdByMemberId])
+}
+
+model GuildPreferredPartyMember {
+  id String @id @default(cuid())
+  partyId String
+  memberId String @unique
+  party GuildPreferredParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  member GuildMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+  @@unique([partyId, memberId])
+  @@index([partyId, joinedAt])
 }
 
 model PreferredRoster {
