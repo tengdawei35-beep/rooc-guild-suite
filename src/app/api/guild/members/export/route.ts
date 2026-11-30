@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentAuth } from "@/lib/auth";
+import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { prisma } from "@/lib/prisma";
 import { RO3_STAT_FIELDS } from "@/lib/constants/ro3-stats";
 
@@ -21,10 +22,12 @@ export async function GET() {
     const auth = await getCurrentAuth();
     if (!auth) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-    // Export is deliberately narrower than general member-management permissions.
-    // Only guild Admins and Managers may download the complete roster dataset.
-    if (auth.originalRole !== "ADMIN" && auth.originalRole !== "MANAGER") {
-      return NextResponse.json({ error: "Only guild Admins and Managers can export roster data." }, { status: 403 });
+    // Guild Admins/Managers and authenticated platform admins may export this guild roster.
+    // A platform session must belong to the same user as the active guild session.
+    const platformUser = await getCurrentPlatformUser();
+    const isPlatformAdmin = platformUser?.id === auth.user.id;
+    if (!isPlatformAdmin && auth.originalRole !== "ADMIN" && auth.originalRole !== "MANAGER") {
+      return NextResponse.json({ error: "Only guild Admins, Managers, and platform admins can export roster data." }, { status: 403 });
     }
 
     const guild = await prisma.guild.findUnique({
