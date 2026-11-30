@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import {
   getCurrentAuth,
 } from "@/lib/auth";
-import { getCurrentPlatformUser } from "@/lib/auth/platform";
+import { getPlatformAdmin } from "@/lib/platform-admin";
 
 export async function GET() {
   const auth =
@@ -20,11 +20,11 @@ export async function GET() {
     );
   }
 
-  const platformUser = await getCurrentPlatformUser();
+  const platformAdmin = await getPlatformAdmin();
 
   return NextResponse.json({
     authenticated: true,
-    isPlatformAdmin: platformUser?.id === auth.user.id,
+    isPlatformAdmin: platformAdmin?.id === auth.user.id,
 
     user: {
       id:
