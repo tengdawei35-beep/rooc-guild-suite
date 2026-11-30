@@ -203,6 +203,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   const [currentDiscordId, setCurrentDiscordId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [originalRole, setOriginalRole] = useState<UserRole | null>(null);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [leaveDates, setLeaveDates] = useState<NonNullable<Member["leaveDates"]>>([]);
   const [leaveDatesLoading, setLeaveDatesLoading] = useState(false);
@@ -224,7 +225,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   const [leaveReason, setLeaveReason] = useState("");
   const [leaveSaving, setLeaveSaving] = useState(false);
   const canManageMembers = userRole !== null && hasPermission(userRole, "members.edit");
-  const canExportRoster = originalRole === "ADMIN" || originalRole === "MANAGER";
+  const canExportRoster = isPlatformAdmin || originalRole === "ADMIN" || originalRole === "MANAGER";
   const [exportingRoster, setExportingRoster] = useState(false);
   const canImportMembers = userRole !== null && hasPermission(userRole, "members.import");
   const canDeleteMembers = userRole !== null && hasPermission(userRole, "members.delete");
@@ -262,7 +263,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   function isOwnMember(member: Member) { return (currentUserId !== null && member.userId === currentUserId) || (currentDiscordId !== null && member.discordUserId === currentDiscordId); }
   function canEditMember(member: Member) { return canManageMembers || (canManageOwnProfile && isOwnMember(member)); }
   function canManageLeave(member: Member) { return canManageAnyLeave || (userRole !== null && hasPermission(userRole, "leave.manageOwn") && isOwnMember(member)); }
-  const loadAuth = useCallback(async () => { try { const response = await fetch("/api/auth/me", { cache: "no-store" }); const data = await response.json(); if (!response.ok) { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); setOriginalRole(null); return; } setCurrentUserId(data.user?.id ?? null); setCurrentDiscordId(data.user?.discordId ?? null); setUserRole(data.role ?? null); setOriginalRole(data.originalRole ?? data.role ?? null); } catch { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); setOriginalRole(null); } }, []);
+  const loadAuth = useCallback(async () => { try { const response = await fetch("/api/auth/me", { cache: "no-store" }); const data = await response.json(); if (!response.ok) { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); setOriginalRole(null); setIsPlatformAdmin(false); return; } setCurrentUserId(data.user?.id ?? null); setCurrentDiscordId(data.user?.discordId ?? null); setUserRole(data.role ?? null); setOriginalRole(data.originalRole ?? data.role ?? null); setIsPlatformAdmin(data.isPlatformAdmin === true); } catch { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); setOriginalRole(null); setIsPlatformAdmin(false); } }, []);
   const loadMembers = useCallback(async (targetPage: number = 1) => {
     try {
       setLoading(true);
