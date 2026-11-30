@@ -202,6 +202,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentDiscordId, setCurrentDiscordId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
+  const [originalRole, setOriginalRole] = useState<UserRole | null>(null);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [leaveDates, setLeaveDates] = useState<NonNullable<Member["leaveDates"]>>([]);
   const [leaveDatesLoading, setLeaveDatesLoading] = useState(false);
@@ -223,17 +224,45 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   const [leaveReason, setLeaveReason] = useState("");
   const [leaveSaving, setLeaveSaving] = useState(false);
   const canManageMembers = userRole !== null && hasPermission(userRole, "members.edit");
+  const canExportRoster = originalRole === "ADMIN" || originalRole === "MANAGER";
+  const [exportingRoster, setExportingRoster] = useState(false);
   const canImportMembers = userRole !== null && hasPermission(userRole, "members.import");
   const canDeleteMembers = userRole !== null && hasPermission(userRole, "members.delete");
   const canManageAnyLeave = userRole !== null && hasPermission(userRole, "leave.manageAny");
   const canManageOwnProfile = userRole !== null && hasPermission(userRole, "profile.editOwn");
   const canFilterMembers = userRole === "ADMIN" || userRole === "MANAGER" || userRole === "OFFICER";
+  async function exportRoster() {
+    if (!canExportRoster || exportingRoster) return;
+    try {
+      setExportingRoster(true);
+      const response = await fetch("/api/guild/members/export", { cache: "no-store" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error ?? "Failed to export roster data.");
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "guild_roster.csv";
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to export roster data.");
+    } finally {
+      setExportingRoster(false);
+    }
+  }
   function handleSort(field: MemberDisplayField) { if (!canFilterMembers) return; if (sortField === field) setSortDirection(current => current === "asc" ? "desc" : "asc"); else { setSortField(field); setSortDirection("asc"); } setPage(1); }
   function getSortIndicator(field: MemberDisplayField) { if (!canFilterMembers || sortField !== field) return ""; return sortDirection === "asc" ? " ↑" : " ↓"; }
   function isOwnMember(member: Member) { return (currentUserId !== null && member.userId === currentUserId) || (currentDiscordId !== null && member.discordUserId === currentDiscordId); }
   function canEditMember(member: Member) { return canManageMembers || (canManageOwnProfile && isOwnMember(member)); }
   function canManageLeave(member: Member) { return canManageAnyLeave || (userRole !== null && hasPermission(userRole, "leave.manageOwn") && isOwnMember(member)); }
-  const loadAuth = useCallback(async () => { try { const response = await fetch("/api/auth/me", { cache: "no-store" }); const data = await response.json(); if (!response.ok) { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); return; } setCurrentUserId(data.user?.id ?? null); setCurrentDiscordId(data.user?.discordId ?? null); setUserRole(data.role ?? null); } catch { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); } }, []);
+  const loadAuth = useCallback(async () => { try { const response = await fetch("/api/auth/me", { cache: "no-store" }); const data = await response.json(); if (!response.ok) { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); setOriginalRole(null); return; } setCurrentUserId(data.user?.id ?? null); setCurrentDiscordId(data.user?.discordId ?? null); setUserRole(data.role ?? null); setOriginalRole(data.originalRole ?? data.role ?? null); } catch { setCurrentUserId(null); setCurrentDiscordId(null); setUserRole(null); setOriginalRole(null); } }, []);
   const loadMembers = useCallback(async (targetPage: number = 1) => {
     try {
       setLoading(true);
@@ -262,11 +291,11 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
       setLoading(false);
     }
   }, [search, jobFilter, statusFilter, sortField, sortDirection]);
-  useEffect(() => { void loadAuth(); }, [loadAuth]);
   useEffect(() => {
-    if (!showMemberForm || !selectedMember) { setLeaveDates([]); setLeaveDatesLoading(false); setLeaveDatesError(null); return; }
+    if (!selectedMember) return;
     const controller = new AbortController();
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset leave-date UI state before loading the newly selected member.
     setLeaveDates([]);
     setLeaveDatesLoading(true);
     setLeaveDatesError(null);
@@ -281,12 +310,11 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
       } finally { if (active) setLeaveDatesLoading(false); }
     })();
     return () => { active = false; controller.abort(); };
-  }, [showMemberForm, selectedMember?.id, leaveDatesReload]);
+  }, [showMemberForm, selectedMember, leaveDatesReload]);
   useEffect(() => {
     const timeout = window.setTimeout(() => { void loadMembers(page); }, 250);
     return () => window.clearTimeout(timeout);
   }, [loadMembers, page]);
-  useEffect(() => { if (!currentUserId) return; try { const stored = window.localStorage.getItem(`${MEMBER_DISPLAY_FIELDS_STORAGE_KEY}:${currentUserId}`); if (!stored) return; const parsed: unknown = JSON.parse(stored); if (!Array.isArray(parsed)) return; const validFields = parsed.filter((field): field is MemberDisplayField => typeof field === "string" && MEMBER_DISPLAY_FIELDS.some(definition => definition.key === field) && (gameType === "RO3" ? String(field).startsWith("ro3_") || ["characterName", "discordUsername", "job", "priority", "status", "eligible", "updatedAt"].includes(field) : !String(field).startsWith("ro3_"))); setDisplayFields(validFields); } catch {} }, [currentUserId]);
   useEffect(() => { if (!currentUserId) return; try { window.localStorage.setItem(`${MEMBER_DISPLAY_FIELDS_STORAGE_KEY}:${currentUserId}`, JSON.stringify(displayFields)); } catch {} }, [currentUserId, displayFields]);
   function hasDisplayField(field: MemberDisplayField) { const isRo3Field = String(field).startsWith("ro3_"); return (gameType === "RO3" ? isRo3Field || ["characterName", "discordUsername", "job", "priority", "status", "eligible", "updatedAt"].includes(field) : !isRo3Field) && displayFields.includes(field); }
   function toggleDisplayField(field: MemberDisplayField) { setDisplayFields(current => current.includes(field) ? current.filter(value => value !== field) : [...current, field]); }
@@ -361,7 +389,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   return (
     <main className="hmdl-management min-h-screen bg-zinc-950 text-zinc-100">
       <div className="hmdl-page">
-        <ManagementPageHeader eyebrow="PEOPLE / DIRECTORY" title="Guild Members" description="Search, review and maintain your guild roster." actions={<>{canManageAnyLeave && <Link href="/guild/members/leave/history" className="hmdl-btn hmdl-btn-secondary">Leave History</Link>}{canImportMembers && <button type="button" onClick={() => setShowImport(true)} className="hmdl-btn hmdl-btn-secondary">Import Members</button>}{canManageMembers && <button type="button" onClick={openNewMember} className="hmdl-btn hmdl-btn-primary">＋ Add Member</button>}</>} /><section className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Member directory summary"><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Total members</p><p className="mt-2 text-2xl font-semibold tracking-tight">{summary.total}</p><p className="mt-1 text-xs text-zinc-600">Guild roster</p></div><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Active</p><p className="mt-2 text-2xl font-semibold tracking-tight text-emerald-300">{activeCount}</p><p className="mt-1 text-xs text-zinc-600">{inactiveCount} inactive</p></div><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Eligible</p><p className="mt-2 text-2xl font-semibold tracking-tight">{eligibleCount}</p><p className="mt-1 text-xs text-zinc-600">Active and eligible</p></div><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Account linked</p><p className="mt-2 text-2xl font-semibold tracking-tight">{linkedCount}</p><p className="mt-1 text-xs text-zinc-600">{summary.unlinked} not linked</p></div></section>
+        <ManagementPageHeader eyebrow="PEOPLE / DIRECTORY" title="Guild Members" description="Search, review and maintain your guild roster." actions={<>{canManageAnyLeave && <Link href="/guild/members/leave/history" className="hmdl-btn hmdl-btn-secondary">Leave History</Link>}{canExportRoster && <button type="button" onClick={exportRoster} disabled={exportingRoster} className="hmdl-btn hmdl-btn-secondary disabled:cursor-not-allowed disabled:opacity-50">{exportingRoster ? "Exporting..." : "Export CSV"}</button>}{canImportMembers && <button type="button" onClick={() => setShowImport(true)} className="hmdl-btn hmdl-btn-secondary">Import Members</button>}{canManageMembers && <button type="button" onClick={openNewMember} className="hmdl-btn hmdl-btn-primary">＋ Add Member</button>}</>} /><section className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Member directory summary"><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Total members</p><p className="mt-2 text-2xl font-semibold tracking-tight">{summary.total}</p><p className="mt-1 text-xs text-zinc-600">Guild roster</p></div><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Active</p><p className="mt-2 text-2xl font-semibold tracking-tight text-emerald-300">{activeCount}</p><p className="mt-1 text-xs text-zinc-600">{inactiveCount} inactive</p></div><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Eligible</p><p className="mt-2 text-2xl font-semibold tracking-tight">{eligibleCount}</p><p className="mt-1 text-xs text-zinc-600">Active and eligible</p></div><div className="hmdl-surface p-4"><p className="text-xs font-medium text-zinc-500">Account linked</p><p className="mt-2 text-2xl font-semibold tracking-tight">{linkedCount}</p><p className="mt-1 text-xs text-zinc-600">{summary.unlinked} not linked</p></div></section>
         {!showMemberForm && error && <div className="mb-6 rounded-lg border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-300">{error}</div>}
         {canFilterMembers ? <div className="hmdl-member-filter-toolbar mb-5 grid gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 md:grid-cols-[minmax(240px,1fr)_180px_180px]"><input type="search" aria-label="Search guild members" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Search members..." className="hmdl-member-filter-control rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-zinc-600"/><select aria-label="Filter members by job" value={jobFilter} onChange={event => { setJobFilter(event.target.value); setPage(1); }} className="hmdl-member-filter-control rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 outline-none"><option value="ALL">All Jobs</option>{jobs.map(job => <option key={job} value={job}>{job}</option>)}</select><select aria-label="Filter members by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }} className="hmdl-member-filter-control rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 outline-none"><option value="ALL">All Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div> : <div className="mb-6 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-xs text-zinc-500">Member filtering and sorting are available to Admin, Manager and Officer roles.</div>}
         <div className="relative mb-6 flex justify-end"><button type="button" onClick={() => setShowFieldPicker(current => !current)} aria-expanded={showFieldPicker} className="rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-800 hover:text-white">Choose Fields<span className="ml-2 text-xs text-zinc-500">{displayFields.length}</span></button>{showFieldPicker && <div className="absolute right-0 top-full z-30 mt-2 w-[min(92vw,420px)] rounded-xl border border-zinc-700 bg-zinc-900 p-4 shadow-2xl"><div className="mb-3"><h2 className="text-sm font-semibold text-zinc-200">Display Fields</h2><p className="mt-1 text-xs text-zinc-500">Choose which member information appears in the table.</p></div><div className="mb-3 flex flex-wrap gap-2" aria-label="Column presets"><button type="button" onClick={() => applyFieldPreset("overview")} className="rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:border-zinc-500">Overview</button><button type="button" onClick={() => applyFieldPreset("roster")} className="rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:border-zinc-500">Roster</button><button type="button" onClick={() => applyFieldPreset("combat")} className="rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:border-zinc-500">Combat</button><button type="button" onClick={resetDisplayFields} className="ml-auto text-xs text-zinc-500 transition hover:text-zinc-200">Reset</button></div><div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">{["Identity & Guild", "Combat", "Target / Equipment", "RO3 Stats"].filter(group => gameType === "RO3" ? group === "Identity & Guild" || group === "RO3 Stats" : group !== "RO3 Stats").map(group => <details key={group} open={group === "Identity & Guild"} className="rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2"><summary className="cursor-pointer list-none py-1 text-xs font-semibold uppercase tracking-wide text-zinc-400 marker:hidden">{group}<span className="float-right text-zinc-600">Show / hide</span></summary><div className="grid grid-cols-2 gap-2 pt-2">{MEMBER_DISPLAY_FIELDS.filter(field => field.group === group).map(field => <label key={field.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-zinc-300 transition hover:bg-zinc-800"><input type="checkbox" checked={hasDisplayField(field.key)} onChange={() => toggleDisplayField(field.key)} className="h-4 w-4 rounded border-zinc-600 bg-zinc-950"/>{field.label}</label>)}</div></details>)}</div><div className="mt-4 border-t border-zinc-800 pt-3 text-xs text-zinc-600">Your selection is saved on this device.</div></div>}</div>
