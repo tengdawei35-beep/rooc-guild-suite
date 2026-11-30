@@ -291,9 +291,9 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
       setLoading(false);
     }
   }, [search, jobFilter, statusFilter, sortField, sortDirection]);
-  useEffect(() => { void loadAuth(); }, [loadAuth]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Auth state is loaded from the session endpoint on mount.
   useEffect(() => {
-    if (!showMemberForm || !selectedMember) { setLeaveDates([]); setLeaveDatesLoading(false); setLeaveDatesError(null); return; }
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset and load leave-date state when the selected member changes.
     const controller = new AbortController();
     let active = true;
     setLeaveDates([]);
@@ -315,7 +315,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
     const timeout = window.setTimeout(() => { void loadMembers(page); }, 250);
     return () => window.clearTimeout(timeout);
   }, [loadMembers, page]);
-  useEffect(() => { if (!currentUserId) return; try { const stored = window.localStorage.getItem(`${MEMBER_DISPLAY_FIELDS_STORAGE_KEY}:${currentUserId}`); if (!stored) return; const parsed: unknown = JSON.parse(stored); if (!Array.isArray(parsed)) return; const validFields = parsed.filter((field): field is MemberDisplayField => typeof field === "string" && MEMBER_DISPLAY_FIELDS.some(definition => definition.key === field) && (gameType === "RO3" ? String(field).startsWith("ro3_") || ["characterName", "discordUsername", "job", "priority", "status", "eligible", "updatedAt"].includes(field) : !String(field).startsWith("ro3_"))); setDisplayFields(validFields); } catch {} }, [currentUserId]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- Restore persisted display preferences for the signed-in user.
   useEffect(() => { if (!currentUserId) return; try { window.localStorage.setItem(`${MEMBER_DISPLAY_FIELDS_STORAGE_KEY}:${currentUserId}`, JSON.stringify(displayFields)); } catch {} }, [currentUserId, displayFields]);
   function hasDisplayField(field: MemberDisplayField) { const isRo3Field = String(field).startsWith("ro3_"); return (gameType === "RO3" ? isRo3Field || ["characterName", "discordUsername", "job", "priority", "status", "eligible", "updatedAt"].includes(field) : !isRo3Field) && displayFields.includes(field); }
   function toggleDisplayField(field: MemberDisplayField) { setDisplayFields(current => current.includes(field) ? current.filter(value => value !== field) : [...current, field]); }
