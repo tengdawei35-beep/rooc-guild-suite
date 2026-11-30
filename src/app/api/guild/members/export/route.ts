@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentAuth } from "@/lib/auth";
-import { getCurrentPlatformUser } from "@/lib/auth/platform";
+import { getPlatformAdmin } from "@/lib/platform-admin";
 import { prisma } from "@/lib/prisma";
 import { RO3_STAT_FIELDS } from "@/lib/constants/ro3-stats";
 
@@ -24,8 +24,8 @@ export async function GET() {
 
     // Guild Admins/Managers and authenticated platform admins may export this guild roster.
     // A platform session must belong to the same user as the active guild session.
-    const platformUser = await getCurrentPlatformUser();
-    const isPlatformAdmin = platformUser?.id === auth.user.id;
+    const platformAdmin = await getPlatformAdmin();
+    const isPlatformAdmin = platformAdmin?.id === auth.user.id;
     if (!isPlatformAdmin && auth.originalRole !== "ADMIN" && auth.originalRole !== "MANAGER") {
       return NextResponse.json({ error: "Only guild Admins, Managers, and platform admins can export roster data." }, { status: 403 });
     }
