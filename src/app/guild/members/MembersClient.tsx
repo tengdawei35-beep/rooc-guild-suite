@@ -312,8 +312,8 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
     })();
     return () => { active = false; controller.abort(); };
   }, [showMemberForm, selectedMember, leaveDatesReload]);
-  useEffect(() => {
   useEffect(() => { void loadAuth(); }, [loadAuth]);
+  useEffect(() => {
     const timeout = window.setTimeout(() => { void loadMembers(page); }, 250);
     return () => window.clearTimeout(timeout);
   }, [loadMembers, page]);
