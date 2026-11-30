@@ -8,7 +8,7 @@ function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   let text = typeof value === "string" ? value : typeof value === "object" ? JSON.stringify(value) : String(value);
   // Prevent spreadsheet formula execution when opening exported data.
-  if (/^[=+@\\-\\t\\r]/.test(text)) text = `'${text}`;
+  if (typeof value === "string" && ["=", "+", "@", "-", "\t", "\r"].includes(text[0])) text = "'" + text;
   return `"${text.replace(/"/g, '""')}"`;
 }
 
