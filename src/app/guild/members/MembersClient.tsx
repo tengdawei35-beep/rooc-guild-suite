@@ -291,12 +291,11 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
       setLoading(false);
     }
   }, [search, jobFilter, statusFilter, sortField, sortDirection]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- Auth state is loaded from the session endpoint on mount.
   useEffect(() => {
     if (!selectedMember) return;
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset and load leave-date state when the selected member changes.
     const controller = new AbortController();
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset leave-date UI state before loading the newly selected member.
     setLeaveDates([]);
     setLeaveDatesLoading(true);
     setLeaveDatesError(null);
@@ -311,12 +310,11 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
       } finally { if (active) setLeaveDatesLoading(false); }
     })();
     return () => { active = false; controller.abort(); };
-  }, [showMemberForm, selectedMember?.id, leaveDatesReload]);
+  }, [showMemberForm, selectedMember, leaveDatesReload]);
   useEffect(() => {
     const timeout = window.setTimeout(() => { void loadMembers(page); }, 250);
     return () => window.clearTimeout(timeout);
   }, [loadMembers, page]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- Restore persisted display preferences for the signed-in user.
   useEffect(() => { if (!currentUserId) return; try { window.localStorage.setItem(`${MEMBER_DISPLAY_FIELDS_STORAGE_KEY}:${currentUserId}`, JSON.stringify(displayFields)); } catch {} }, [currentUserId, displayFields]);
   function hasDisplayField(field: MemberDisplayField) { const isRo3Field = String(field).startsWith("ro3_"); return (gameType === "RO3" ? isRo3Field || ["characterName", "discordUsername", "job", "priority", "status", "eligible", "updatedAt"].includes(field) : !isRo3Field) && displayFields.includes(field); }
   function toggleDisplayField(field: MemberDisplayField) { setDisplayFields(current => current.includes(field) ? current.filter(value => value !== field) : [...current, field]); }
