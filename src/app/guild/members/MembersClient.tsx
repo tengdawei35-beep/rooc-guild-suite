@@ -293,6 +293,7 @@ export default function MembersClient({ initialMembers, gameType }: { initialMem
   }, [search, jobFilter, statusFilter, sortField, sortDirection]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Auth state is loaded from the session endpoint on mount.
   useEffect(() => {
+    if (!selectedMember) return;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset and load leave-date state when the selected member changes.
     const controller = new AbortController();
     let active = true;
