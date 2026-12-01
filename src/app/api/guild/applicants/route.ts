@@ -192,6 +192,7 @@ export async function POST(request: Request) {
       discordUsername: currentApplicant.discordUsername?.trim() || null,
       characterName: currentCharacterName, job: currentJob, active: true, eligible: true,
       ro3Stats: gameType === "RO3" && currentApplicant.ro3Stats != null ? currentApplicant.ro3Stats as Prisma.InputJsonValue : Prisma.DbNull,
+      ro3StatSources: gameType === "RO3" && currentApplicant.ro3StatSources != null ? currentApplicant.ro3StatSources as Prisma.InputJsonValue : Prisma.DbNull,
       pdef: gameType === "ROOC" ? currentApplicant.pdef : null,
       mdef: gameType === "ROOC" ? currentApplicant.mdef : null,
       pvpDamageBonus: gameType === "ROOC" ? currentApplicant.pvpDamageBonus : null,
