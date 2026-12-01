@@ -143,6 +143,22 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
     }
     let remaining = resource.total - reserved;
 
+
+    // Reservations are fulfilled before any standard or recovery allocation.
+    // Distribute remaining stock to reserved members first, up to the hard cap.
+    if (remaining > 0 && reservationParts.length > 0) {
+      const liveReservedAssignments = reservationParts
+        .map((reservation) => partsByMember.get(reservation.memberId))
+        .filter((assignment): assignment is AssignmentParts => Boolean(assignment));
+      const remainingRef = { value: remaining };
+      distributeOverflowToReservations({
+        assignments: liveReservedAssignments,
+        resourceHardCap: resource.hardCap,
+        remainingRef,
+      });
+      remaining = remainingRef.value;
+    }
+
     const recoveryEntitlementByMember = new Map<string, number>();
     for (const recovery of pendingRecoveries) {
       if (recovery.resourceId !== resource.id || !eligibleIds.has(recovery.memberId)) continue;
@@ -168,7 +184,7 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
           normalQuantity: 0,
         };
         const recoveryEntitlement = recoveryEntitlementByMember.get(member.id) ?? 0;
-        const capacity = Math.max(resource.hardCap - existing.reservedQuantity - recoveryEntitlement, 0);
+        const capacity = Math.max(resource.hardCap - existing.reservedQuantity - existing.assignedQuantity - recoveryEntitlement, 0);
         const amount = Math.min(normalAmount, capacity, remaining);
         if (amount <= 0) continue;
         existing.assignedQuantity += amount;
@@ -201,23 +217,6 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
       remaining -= amount;
     }
 
-    // Overflow must operate on the same live ledger used by normal/recovery.
-    // The previous implementation copied the reservation rows at their original
-    // assignedQuantity=0, distributed the remaining stock into those copies,
-    // then added that amount on top of normal allocations already in the ledger.
-    // That double-counted reserved members' normal turns and could exceed total.
-    if (remaining > 0 && reservationParts.length > 0) {
-      const liveReservedAssignments = reservationParts
-        .map((reservation) => partsByMember.get(reservation.memberId))
-        .filter((assignment): assignment is AssignmentParts => Boolean(assignment));
-      const remainingRef = { value: remaining };
-      distributeOverflowToReservations({
-        assignments: liveReservedAssignments,
-        resourceHardCap: resource.hardCap,
-        remainingRef,
-      });
-      remaining = remainingRef.value;
-    }
 
     // After the configured member allotment and reservations have been
     // fulfilled, pass any remaining stock to the next members in rotation.
