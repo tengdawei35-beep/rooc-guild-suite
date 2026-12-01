@@ -478,7 +478,7 @@ function BidSlot({
     );
   }
 
-  if (!slot) {
+  if (!slot || !slot.member) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center p-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-sm text-zinc-600">
