@@ -18,11 +18,13 @@ function parseLines(text: string): RO3Stats {
     field.aliases.map((alias) => ({ field, alias: normalize(alias) })),
   ).sort((a, b) => b.alias.length - a.alias.length);
 
-  for (const rawLine of text.split(/\r?\n/)) {
+  for (const rawLine of text.split(/\r?
+/)) {
     const line = normalize(rawLine);
     if (!line) continue;
 
-    // OCR may return both columns on one line; inspect every label occurrence.\n    for (const { field, alias } of matchers) {
+    // OCR may return both columns on one line; inspect every label occurrence.
+    for (const { field, alias } of matchers) {
       const isCrystal = "crystal" in field && field.crystal === true;
       const index = line.indexOf(alias);
       if (index < 0) continue;
@@ -103,7 +105,8 @@ export async function readRO3Stats(
       texts.push(String((await worker.recognize(processed)).data.text ?? ""));
     }
 
-    const rawText = texts.join("\n");
+    const rawText = texts.join("
+");
     return { stats: parseLines(rawText), rawText };
   } finally {
     clearTimeout(timeout);
