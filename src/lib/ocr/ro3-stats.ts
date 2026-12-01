@@ -12,7 +12,7 @@ const normalize = (value: string) =>
 const normalizeNumber = (value: string) =>
   value.replace(/,/g, "").replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").trim();
 
-function parseLines(text: string): RO3Stats {
+export function parseRO3StatLines(text: string): RO3Stats {
   const stats: RO3Stats = {};
   const matchers = RO3_STAT_FIELDS.flatMap((field) =>
     field.aliases.map((alias) => ({ field, alias: normalize(alias) })),
@@ -22,10 +22,14 @@ function parseLines(text: string): RO3Stats {
     const line = normalize(rawLine);
     if (!line) continue;
 
+    // OCR may return both columns on one line; inspect every label occurrence.
     for (const { field, alias } of matchers) {
       const isCrystal = "crystal" in field && field.crystal === true;
-      const index = isCrystal ? line.indexOf(alias) : line.startsWith(alias) ? 0 : -1;
+      const index = line.indexOf(alias);
       if (index < 0) continue;
+      const before = index > 0 ? line[index - 1] : " ";
+      const after = line[index + alias.length] ?? " ";
+      if (/[A-Z0-9]/.test(before) || /[A-Z0-9]/.test(after)) continue;
 
       const remainder = line.slice(index + alias.length);
       // The generic Damage Reduction row must not consume the value from
@@ -52,8 +56,7 @@ function parseLines(text: string): RO3Stats {
       if ("percent" in field && field.percent === true && !valueMatch[0].includes("%")) continue;
 
       const value = normalizeNumber(valueMatch[0]).replace(/%/g, "");
-      if (value) stats[field.key] = value;
-      break;
+      if (value && !(field.key in stats)) stats[field.key] = value;
     }
   }
 
@@ -81,10 +84,11 @@ export async function readRO3Stats(
     for (const image of images) {
       const processed = await sharp(image)
         .rotate()
-        .resize({ width: 2200 })
+        .resize({ width: 2800, withoutEnlargement: false })
         .grayscale()
-        .linear(1.5, -32)
-        .sharpen({ sigma: 1 })
+        .normalize()
+        .linear(1.35, -22)
+        .sharpen({ sigma: 1.2 })
         .png()
         .toBuffer();
 
@@ -104,7 +108,7 @@ export async function readRO3Stats(
     }
 
     const rawText = texts.join("\n");
-    return { stats: parseLines(rawText), rawText };
+    return { stats: parseRO3StatLines(rawText), rawText };
   } finally {
     clearTimeout(timeout);
     await terminateWorker();

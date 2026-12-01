@@ -102,13 +102,24 @@ export async function POST(request: Request, context: { params: Promise<{ token:
 
   if (isRO3) {
     const unknownFields = Object.keys(body).filter((key) =>
-      !["applicationId", "characterName", "job", ...RO3_STAT_KEYS].includes(key)
+      !["applicationId", "characterName", "job", "ro3StatSources", ...RO3_STAT_KEYS].includes(key)
     );
     if (unknownFields.length) return NextResponse.json({ error: `Unknown application fields: ${unknownFields.join(", ")}.` }, { status: 400 });
 
     let ro3Stats: Record<string, number | null>;
+    let ro3StatSources: Record<string, "OCR" | "MANUAL">;
     try {
       ro3Stats = Object.fromEntries(RO3_STAT_KEYS.map((key) => [key, cleanRO3Number(body[key], key)]));
+      const submittedSources = body.ro3StatSources && typeof body.ro3StatSources === "object" && !Array.isArray(body.ro3StatSources)
+        ? body.ro3StatSources as Record<string, unknown> : {};
+      if (Object.entries(submittedSources).some(([key, value]) =>
+        !RO3_STAT_KEYS.includes(key as (typeof RO3_STAT_KEYS)[number]) || (value !== "OCR" && value !== "MANUAL")
+      )) {
+        throw new Error("Unknown RO3 stat source field.");
+      }
+      ro3StatSources = Object.fromEntries(RO3_STAT_KEYS.filter((key) => ro3Stats[key] !== null).map((key) => [
+        key, submittedSources[key] === "OCR" ? "OCR" : "MANUAL",
+      ])) as Record<string, "OCR" | "MANUAL">;
       const missingStats = RO3_STAT_KEYS.filter((key) => ro3Stats[key] === null);
       if (missingStats.length && !isCasual) {
         return NextResponse.json({ error: `All RO3 stats are required. Missing: ${missingStats.join(", ")}.` }, { status: 400 });
@@ -121,7 +132,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     if (existing?.status === "ACCEPTED") return NextResponse.json({ error: "This application has already been accepted." }, { status: 409 });
     const payload = {
       inviteId: invite.id, discordUserId: user.discordId, discordUsername: user.username,
-      userId: user.id, characterName, job, ro3Stats,
+      userId: user.id, characterName, job, ro3Stats, ro3StatSources,
       ...(watchlistPreset ? { watchlist: watchlistPreset.watchlist } : {}),
       // Clear any legacy ROOC scalar values if this applicant previously applied
       // while the guild was configured for ROOC.
