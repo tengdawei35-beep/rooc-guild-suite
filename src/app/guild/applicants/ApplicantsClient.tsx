@@ -12,7 +12,8 @@ type Applicant = {
   status: "PENDING" | "ACCEPTED" | "DENIED";
   watchlist: "GREEN" | "YELLOW" | "RED" | null;
   createdAt: string;
-  ro3Stats: Record<string, number | null> | null;\n  ro3StatSources: Record<string, "OCR" | "MANUAL"> | null;
+  ro3Stats: Record<string, number | null> | null;
+  ro3StatSources: Record<string, "OCR" | "MANUAL"> | null;
   pdef: number | null;
   mdef: number | null;
   pvpDamageBonus: number | null;
@@ -237,7 +238,8 @@ function StatsGrid({ applicant }: { applicant: Applicant }) {
 
 function RO3StatsGrid({ stats, sources }: { stats: Record<string, number | null> | null; sources: Record<string, "OCR" | "MANUAL"> | null }) {
   const groups = ["Core Stats", "Combat Modifiers", "Target Modifiers", "Special Dish"] as const;
-  const manualCount = Object.values(sources ?? {}).filter((source) => source === "MANUAL").length;\n  return <div className="grid gap-4 md:grid-cols-2">{manualCount > 0 && <div className="md:col-span-2 rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-200"><strong>Officer validation required:</strong> {manualCount} stat value(s) were entered manually and were not verified by OCR.</div>}{groups.map(group => {
+  const manualCount = Object.values(sources ?? {}).filter((source) => source === "MANUAL").length;
+  return <div className="grid gap-4 md:grid-cols-2">{manualCount > 0 && <div className="md:col-span-2 rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-200"><strong>Officer validation required:</strong> {manualCount} stat value(s) were entered manually and were not verified by OCR.</div>}{groups.map(group => {
     const fields = RO3_STAT_FIELDS.filter(field => field.group === group);
     return <section key={group} className="rounded-xl border border-zinc-800 bg-zinc-950 p-5"><h3 className="font-semibold">{group}</h3><div className="mt-4 grid grid-cols-2 gap-2">{fields.map(({ key }) => <div key={key} className="rounded-lg border border-zinc-800 px-3 py-2"><p className="text-xs text-zinc-500">{RO3_STAT_LABELS[key as RO3StatKey]}</p><p className="mt-1 text-sm font-semibold">{stats?.[key] == null ? "—" : formatStat(stats[key]!)}</p>{sources?.[key] === "MANUAL" && <span className="mt-1 inline-flex rounded bg-amber-950 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">Manual input · validate</span>}</div>)}</div></section>;
   })}</div>;
