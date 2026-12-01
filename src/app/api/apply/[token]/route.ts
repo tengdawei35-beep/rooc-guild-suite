@@ -112,7 +112,9 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       ro3Stats = Object.fromEntries(RO3_STAT_KEYS.map((key) => [key, cleanRO3Number(body[key], key)]));
       const submittedSources = body.ro3StatSources && typeof body.ro3StatSources === "object" && !Array.isArray(body.ro3StatSources)
         ? body.ro3StatSources as Record<string, unknown> : {};
-      if (Object.keys(submittedSources).some((key) => !RO3_STAT_KEYS.includes(key as (typeof RO3_STAT_KEYS)[number]))) {
+      if (Object.entries(submittedSources).some(([key, value]) =>
+        !RO3_STAT_KEYS.includes(key as (typeof RO3_STAT_KEYS)[number]) || (value !== "OCR" && value !== "MANUAL")
+      )) {
         throw new Error("Unknown RO3 stat source field.");
       }
       ro3StatSources = Object.fromEntries(RO3_STAT_KEYS.filter((key) => ro3Stats[key] !== null).map((key) => [
