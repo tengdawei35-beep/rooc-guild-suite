@@ -22,9 +22,9 @@ function parseLines(text: string): RO3Stats {
     const line = normalize(rawLine);
     if (!line) continue;
 
-    for (const { field, alias } of matchers) {
+    // OCR may return both columns on one line; inspect every label occurrence.\n    for (const { field, alias } of matchers) {
       const isCrystal = "crystal" in field && field.crystal === true;
-      const index = isCrystal ? line.indexOf(alias) : line.startsWith(alias) ? 0 : -1;
+      const index = line.indexOf(alias);
       if (index < 0) continue;
 
       const remainder = line.slice(index + alias.length);
