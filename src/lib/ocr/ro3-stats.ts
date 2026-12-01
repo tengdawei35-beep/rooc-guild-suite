@@ -12,7 +12,7 @@ const normalize = (value: string) =>
 const normalizeNumber = (value: string) =>
   value.replace(/,/g, "").replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").trim();
 
-function parseLines(text: string): RO3Stats {
+export function parseRO3StatLines(text: string): RO3Stats {
   const stats: RO3Stats = {};
   const matchers = RO3_STAT_FIELDS.flatMap((field) =>
     field.aliases.map((alias) => ({ field, alias: normalize(alias) })),
@@ -27,6 +27,9 @@ function parseLines(text: string): RO3Stats {
       const isCrystal = "crystal" in field && field.crystal === true;
       const index = line.indexOf(alias);
       if (index < 0) continue;
+      const before = index > 0 ? line[index - 1] : " ";
+      const after = line[index + alias.length] ?? " ";
+      if (/[A-Z0-9]/.test(before) || /[A-Z0-9]/.test(after)) continue;
 
       const remainder = line.slice(index + alias.length);
       // The generic Damage Reduction row must not consume the value from
@@ -105,7 +108,7 @@ export async function readRO3Stats(
     }
 
     const rawText = texts.join("\n");
-    return { stats: parseLines(rawText), rawText };
+    return { stats: parseRO3StatLines(rawText), rawText };
   } finally {
     clearTimeout(timeout);
     await terminateWorker();
