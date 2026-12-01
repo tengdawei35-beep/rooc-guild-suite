@@ -201,8 +201,7 @@ export default function BidsClient({
             {searchResults.length ===
             0 ? (
               <p role="status" aria-live="polite" className="rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-4 text-sm text-zinc-500">
-                No allocations found for "
-                {search}".
+                No allocations found for &quot;{search}&quot;.
               </p>
             ) : (
               <>
