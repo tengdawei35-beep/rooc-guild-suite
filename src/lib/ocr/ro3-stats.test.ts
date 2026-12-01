@@ -45,7 +45,7 @@ test("keeps generic Damage Reduction separate from Crit, Physical, and Magic red
     "Physical Damage Reduction 1.51%",
     "Magic Damage Reduction 0.55%",
     "Damage Reduction 4.50%",
-  ].join("\\n"));
+  ].join("\n"));
 
   assert.equal(stats.critDamageReductionPercent, "16.80");
   assert.equal(stats.physicalDamageReductionPercent, "1.51");
