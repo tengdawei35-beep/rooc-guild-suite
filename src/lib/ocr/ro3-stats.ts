@@ -18,8 +18,7 @@ function parseLines(text: string): RO3Stats {
     field.aliases.map((alias) => ({ field, alias: normalize(alias) })),
   ).sort((a, b) => b.alias.length - a.alias.length);
 
-  for (const rawLine of text.split(/\r?
-/)) {
+  for (const rawLine of text.split(/\r?\n/)) {
     const line = normalize(rawLine);
     if (!line) continue;
 
@@ -105,8 +104,7 @@ export async function readRO3Stats(
       texts.push(String((await worker.recognize(processed)).data.text ?? ""));
     }
 
-    const rawText = texts.join("
-");
+    const rawText = texts.join("\n");
     return { stats: parseLines(rawText), rawText };
   } finally {
     clearTimeout(timeout);
