@@ -761,6 +761,7 @@ model GuildApplicant {
   watchlist ApplicantWatchlist?
   remarks String?
   ro3Stats Json?
+  ro3StatSources Json?
   pdef Float?
   mdef Float?
   pvpDamageBonus Float?
