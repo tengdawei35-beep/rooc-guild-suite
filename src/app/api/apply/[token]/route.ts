@@ -102,7 +102,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
 
   if (isRO3) {
     const unknownFields = Object.keys(body).filter((key) =>
-      !["applicationId", "characterName", "job", ...RO3_STAT_KEYS].includes(key)
+      !["applicationId", "characterName", "job", "ro3StatSources", ...RO3_STAT_KEYS].includes(key)
     );
     if (unknownFields.length) return NextResponse.json({ error: `Unknown application fields: ${unknownFields.join(", ")}.` }, { status: 400 });
 
