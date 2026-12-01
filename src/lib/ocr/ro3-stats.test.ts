@@ -39,6 +39,31 @@ test("parses multiple stat pairs returned on one OCR line", () => {
   assert.equal(stats.mdef, "1633");
 });
 
+test("keeps generic Damage Reduction separate from Crit, Physical, and Magic reductions", () => {
+  const stats = parseRO3StatLines([
+    "Crit Damage Reduction 16.80%",
+    "Physical Damage Reduction 1.51%",
+    "Magic Damage Reduction 0.55%",
+    "Damage Reduction 4.50%",
+  ].join("\n"));
+
+  assert.equal(stats.critDamageReductionPercent, "16.80");
+  assert.equal(stats.physicalDamageReductionPercent, "1.51");
+  assert.equal(stats.magicDamageReductionPercent, "0.55");
+  assert.equal(stats.damageReductionPercent, "4.50");
+});
+
+test("parses all four reduction values when OCR combines them on one line", () => {
+  const stats = parseRO3StatLines(
+    "Crit Damage Reduction 16.80% Physical Damage Reduction 1.51% Magic Damage Reduction 0.55% Damage Reduction 4.50%",
+  );
+
+  assert.equal(stats.critDamageReductionPercent, "16.80");
+  assert.equal(stats.physicalDamageReductionPercent, "1.51");
+  assert.equal(stats.magicDamageReductionPercent, "0.55");
+  assert.equal(stats.damageReductionPercent, "4.50");
+});
+
 test("does not match stat aliases embedded inside unrelated words", () => {
   const stats = parseRO3StatLines("CHAMPION HPOT 999");
   assert.equal(stats.hp, undefined);
