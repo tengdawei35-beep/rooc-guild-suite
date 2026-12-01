@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRO3StatLines } from "./ro3-stats.ts";
+import { parseRO3StatLines } from "./ro3-stats";
 
 test("parses flat physical and magic penetration values without percent signs", () => {
   const stats = parseRO3StatLines([
