@@ -29,7 +29,8 @@ export default function ApplicantApplyClient({ token, guildId, guildName, gameTy
   const [characterName, setCharacterName] = useState(existingApplication?.characterName ?? "");
   const [job, setJob] = useState(existingApplication?.job ?? "");
   const [stats, setStats] = useState<Record<string,string>>(() => gameType === "RO3" ? Object.fromEntries(RO3_FIELDS.map(([key]) => [key, String(existingApplication?.ro3Stats?.[key] ?? "")])) : emptyStats(existingApplication));
-  const [ro3StatSources, setRo3StatSources] = useState<Record<string, "OCR" | "MANUAL">>(() => Object.fromEntries(Object.entries(existingApplication?.ro3StatSources ?? {})));\n  const [files, setFiles] = useState<File[]>([]);
+  const [ro3StatSources, setRo3StatSources] = useState<Record<string, "OCR" | "MANUAL">>(() => Object.fromEntries(Object.entries(existingApplication?.ro3StatSources ?? {})));
+  const [files, setFiles] = useState<File[]>([]);
   const [rawText, setRawText] = useState("");
   const [ocrComplete, setOcrComplete] = useState(false);
   const [reading, setReading] = useState(false);
