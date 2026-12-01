@@ -15,8 +15,10 @@ type Resource = {
 
 type Slot = {
   slotNumber: number;
-  member: Member;
+  member: Member | null;
   resource: Resource;
+  unallocated?: boolean;
+  placeholderKey?: string;
 };
 
 type BidPage = {
@@ -86,6 +88,7 @@ export default function BidsClient({
       ]) {
         for (const slot of page.slots) {
           if (
+            slot.member !== null &&
             (slot.member.characterName ?? "").toLowerCase()
               .includes(
                 normalizedSearch
@@ -198,8 +201,7 @@ export default function BidsClient({
             {searchResults.length ===
             0 ? (
               <p role="status" aria-live="polite" className="rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-4 text-sm text-zinc-500">
-                No allocations found for "
-                {search}".
+                No allocations found for &quot;{search}&quot;.
               </p>
             ) : (
               <>
@@ -463,7 +465,19 @@ function BidSlot({
   slotNumber: number;
   slot?: Slot;
 }) {
-  if (!slot) {
+  if (slot?.unallocated) {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center p-6">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-900/70 bg-amber-950/30 text-sm text-amber-500">
+          {slotNumber}
+        </div>
+        <p className="mt-4 text-sm font-semibold text-amber-400">Unallocated</p>
+        <p className="mt-1 text-center text-xs text-zinc-500">{slot.resource.name}</p>
+      </div>
+    );
+  }
+
+  if (!slot || !slot.member) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center p-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-sm text-zinc-600">

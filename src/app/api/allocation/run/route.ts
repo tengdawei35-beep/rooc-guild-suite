@@ -75,10 +75,9 @@ export async function POST(request: Request) {
         rotationBefore[resource.id] = currentIndex;
 
         const resourceResult = preview.resources.find((result) => result.resourceId === resource.id);
-        const selectedIds = new Set(resourceResult?.selectedMembers.map((member) => member.id) ?? []);
         const normalEligibleIds = new Set(
           resourceResult?.assignments
-            .filter((assignment) => assignment.normalQuantity > 0 && selectedIds.has(assignment.memberId))
+            .filter((assignment) => assignment.normalQuantity > 0)
             .map((assignment) => assignment.memberId) ?? [],
         );
 

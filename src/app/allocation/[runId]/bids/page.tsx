@@ -47,6 +47,9 @@ export default async function BidsPage({ params }: Props) {
     },
     include: {
       guild: { select: { name: true } },
+      resourceResults: {
+        include: { resource: { select: { id: true, name: true, type: true } } },
+      },
       bidPages: {
         orderBy: [{ type: "asc" }, { pageNumber: "asc" }],
         include: {
@@ -66,7 +69,32 @@ export default async function BidsPage({ params }: Props) {
     notFound();
   }
 
-  const feathers = run.bidPages.filter((page) => page.type === "FEATHER");
+  const storedFeatherPages = run.bidPages.filter((page) => page.type === "FEATHER");
+  const featherSlots = storedFeatherPages.flatMap((page) => page.slots);
+  const unallocatedFeatherSlots = run.resourceResults
+    .filter((result) => result.resource.type === "FEATHER" && result.overflow > 0)
+    .flatMap((result) =>
+      Array.from({ length: result.overflow }, (_, index) => ({
+        slotNumber: 0,
+        member: null,
+        resource: result.resource,
+        unallocated: true as const,
+        placeholderKey: `${result.resourceId}-${index}`,
+      })),
+    );
+  const allFeatherSlots = [...featherSlots, ...unallocatedFeatherSlots];
+  const feathers = Array.from(
+    { length: Math.ceil(allFeatherSlots.length / 4) },
+    (_, index) => ({
+      id: storedFeatherPages[index]?.id ?? `overflow-feather-page-${index + 1}`,
+      type: "FEATHER" as const,
+      pageNumber: index + 1,
+      slots: allFeatherSlots.slice(index * 4, (index + 1) * 4).map((slot, slotIndex) => ({
+        ...slot,
+        slotNumber: slotIndex + 1,
+      })),
+    }),
+  );
   const cards = run.bidPages.filter((page) => page.type === "CARD");
   const astrocores = run.bidPages.filter((page) => page.type === "ASTROCORE");
 
@@ -99,7 +127,7 @@ export default async function BidsPage({ params }: Props) {
           </div>
         </header>
 
-        {run.bidPages.length === 0 ? (
+        {run.bidPages.length === 0 && feathers.length === 0 ? (
           <section className="mt-8 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/50 p-10 text-center">
             <h2 className="text-xl font-semibold">No bid pages generated</h2>
             <p className="mt-2 text-sm text-zinc-400">
