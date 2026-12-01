@@ -15,8 +15,10 @@ type Resource = {
 
 type Slot = {
   slotNumber: number;
-  member: Member;
+  member: Member | null;
   resource: Resource;
+  unallocated?: boolean;
+  placeholderKey?: string;
 };
 
 type BidPage = {
@@ -86,6 +88,7 @@ export default function BidsClient({
       ]) {
         for (const slot of page.slots) {
           if (
+            slot.member !== null &&
             (slot.member.characterName ?? "").toLowerCase()
               .includes(
                 normalizedSearch
@@ -463,6 +466,18 @@ function BidSlot({
   slotNumber: number;
   slot?: Slot;
 }) {
+  if (slot?.unallocated) {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center p-6">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-900/70 bg-amber-950/30 text-sm text-amber-500">
+          {slotNumber}
+        </div>
+        <p className="mt-4 text-sm font-semibold text-amber-400">Unallocated</p>
+        <p className="mt-1 text-center text-xs text-zinc-500">{slot.resource.name}</p>
+      </div>
+    );
+  }
+
   if (!slot) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center p-6">
