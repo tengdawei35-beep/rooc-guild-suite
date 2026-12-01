@@ -214,6 +214,7 @@ model GuildMember {
   priority MemberPriority @default(MEMBER)
   remarks String?
   ro3Stats Json?
+  ro3StatSources Json?
   pdef Float?
   mdef Float?
   pvpDamageBonus Float?
