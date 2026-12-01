@@ -219,6 +219,39 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
       remaining = remainingRef.value;
     }
 
+    // After the configured member allotment and reservations have been
+    // fulfilled, pass any remaining stock to the next members in rotation.
+    // These are members immediately after the selected allocation window;
+    // existing reservations/recovery entitlements still count toward caps.
+    if (remaining > 0) {
+      const overflowMembers = rotatedMembers.slice(requestedCount);
+      for (const member of overflowMembers) {
+        if (remaining <= 0) break;
+        const existing = partsByMember.get(member.id) ?? {
+          memberId: member.id,
+          memberName: member.characterName,
+          reservedQuantity: 0,
+          assignedQuantity: 0,
+          recoveryQuantity: 0,
+          normalQuantity: 0,
+        };
+        const recoveryEntitlement = recoveryEntitlementByMember.get(member.id) ?? 0;
+        const capacity = Math.max(
+          Math.min(resource.perPlayerLimit, resource.hardCap) -
+            existing.reservedQuantity -
+            existing.assignedQuantity -
+            recoveryEntitlement,
+          0,
+        );
+        const amount = Math.min(capacity, remaining);
+        if (amount <= 0) continue;
+        existing.assignedQuantity += amount;
+        existing.normalQuantity += amount;
+        partsByMember.set(member.id, existing);
+        remaining -= amount;
+      }
+    }
+
     const assignments: AllocationAssignment[] = [...partsByMember.values()]
       .filter((assignment) => assignment.reservedQuantity > 0 || assignment.assignedQuantity > 0)
       .map((assignment) => ({ ...assignment, resourceId: resource.id, resourceName: resource.name }));
