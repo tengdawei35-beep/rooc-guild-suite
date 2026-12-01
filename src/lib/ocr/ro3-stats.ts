@@ -32,9 +32,15 @@ export function parseRO3StatLines(text: string): RO3Stats {
       if (/[A-Z0-9]/.test(before) || /[A-Z0-9]/.test(after)) continue;
 
       const remainder = line.slice(index + alias.length);
-      // The generic Damage Reduction row must not consume the value from
-      // the more specific "Damage Reduction vs ..." target-modifier rows.
-      if (field.key === "damageReductionPercent" && /^\s*VS\b/.test(remainder)) continue;
+      // The generic Damage Reduction row must not consume values belonging
+      // to more specific target modifiers or Crit/Physical/Magic reductions.
+      if (field.key === "damageReductionPercent") {
+        const prefix = line.slice(0, index);
+        if (
+          /^\s*VS\b/.test(remainder) ||
+          /\b(?:CRIT|PHYSICAL|MAGIC)\s+$/.test(prefix)
+        ) continue;
+      }
 
       if (isCrystal) {
         // Crystal amount is printed before its label; "Uses Remaining" is
