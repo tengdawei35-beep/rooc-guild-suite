@@ -54,8 +54,7 @@ function parseLines(text: string): RO3Stats {
       if ("percent" in field && field.percent === true && !valueMatch[0].includes("%")) continue;
 
       const value = normalizeNumber(valueMatch[0]).replace(/%/g, "");
-      if (value) stats[field.key] = value;
-      break;
+      if (value && !(field.key in stats)) stats[field.key] = value;
     }
   }
 
@@ -83,10 +82,11 @@ export async function readRO3Stats(
     for (const image of images) {
       const processed = await sharp(image)
         .rotate()
-        .resize({ width: 2200 })
+        .resize({ width: 2800, withoutEnlargement: false })
         .grayscale()
-        .linear(1.5, -32)
-        .sharpen({ sigma: 1 })
+        .normalize()
+        .linear(1.35, -22)
+        .sharpen({ sigma: 1.2 })
         .png()
         .toBuffer();
 
