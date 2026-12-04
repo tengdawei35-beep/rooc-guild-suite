@@ -1141,3 +1141,87 @@ model RateLimitBucket {
   updatedAt DateTime @updatedAt
   @@index([updatedAt])
 }
+
+
+enum TyrBracket {
+  A
+  B
+}
+
+enum TyrCurrency {
+  PHP
+  IDR
+  MYR
+  USD
+}
+
+enum TyrMatchStatus {
+  OPEN
+  CLOSED
+  SETTLED
+}
+
+enum TyrWagerStatus {
+  ACTIVE
+  VOIDED
+  SETTLED
+}
+
+model TyrCupTeam {
+  id String @id @default(cuid())
+  bracket TyrBracket
+  name String
+  seed Int
+  homeMatches TyrCupMatch[] @relation("TyrMatchTeamA")
+  awayMatches TyrCupMatch[] @relation("TyrMatchTeamB")
+  wonMatches TyrCupMatch[] @relation("TyrMatchWinner")
+  wagers TyrCupWager[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([bracket, seed])
+  @@index([bracket, name])
+}
+
+model TyrCupMatch {
+  id String @id @default(cuid())
+  bracket TyrBracket
+  round Int
+  matchNumber Int
+  teamAId String?
+  teamBId String?
+  winnerTeamId String?
+  status TyrMatchStatus @default(OPEN)
+  finalOdds Json?
+  closedAt DateTime?
+  settledAt DateTime?
+  teamA TyrCupTeam? @relation("TyrMatchTeamA", fields: [teamAId], references: [id], onDelete: SetNull)
+  teamB TyrCupTeam? @relation("TyrMatchTeamB", fields: [teamBId], references: [id], onDelete: SetNull)
+  winnerTeam TyrCupTeam? @relation("TyrMatchWinner", fields: [winnerTeamId], references: [id], onDelete: SetNull)
+  wagers TyrCupWager[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([bracket, round, matchNumber])
+  @@index([bracket, round, matchNumber])
+  @@index([status])
+}
+
+model TyrCupWager {
+  id String @id @default(cuid())
+  matchId String
+  selectionTeamId String
+  discordId String
+  amount Decimal @db.Decimal(20, 4)
+  currency TyrCurrency
+  status TyrWagerStatus @default(ACTIVE)
+  closingOdds Decimal? @db.Decimal(12, 6)
+  payout Decimal? @db.Decimal(20, 4)
+  enteredByDiscordId String
+  voidedAt DateTime?
+  settledAt DateTime?
+  match TyrCupMatch @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  selectionTeam TyrCupTeam @relation(fields: [selectionTeamId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@index([matchId, currency, status])
+  @@index([discordId, createdAt])
+  @@index([selectionTeamId])
+}
