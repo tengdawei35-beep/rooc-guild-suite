@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const seedOrder = [1,32,16,17,8,25,9,24,4,29,13,20,5,28,12,21,2,31,15,18,7,26,10,23,3,30,14,19,6,27,11,22];
     await prisma.$transaction(async (tx) => {
       await tx.tyrCupMatch.deleteMany({ where: { bracket: bracket as "A" | "B" } });
-      await tx.tyrCupTeam.deleteMany({ where: { bracket } });
+      await tx.tyrCupTeam.deleteMany({ where: { bracket: bracket as "A" | "B" } });
       const created = await Promise.all(names.map((name, index) => tx.tyrCupTeam.create({ data: { bracket: bracket as "A" | "B", name, seed: index + 1 } })));
       const bySeed = new Map(created.map((team) => [team.seed, team]));
       for (let round = 1; round <= 5; round++) {
