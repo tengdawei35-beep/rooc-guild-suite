@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { calculateTyrMarket, floorCurrencyAmount } from "@/lib/tyr/odds";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Sign in with Discord to view your bets." }, { status: 401 });
+
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { discordId: true } });
+  if (!user) return NextResponse.json({ error: "Your HMDL account could not be found." }, { status: 401 });
+
+  const wagers = await prisma.tyrCupWager.findMany({
+    where: { discordId: user.discordId },
+    include: { selectionTeam: true, match: { include: { teamA: true, teamB: true, winnerTeam: true } } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  const openMatchIds = [...new Set(wagers.filter(w => w.match.status === "OPEN" && w.status === "ACTIVE").map(w => w.matchId))];
+  const marketWagers = openMatchIds.length
+    ? await prisma.tyrCupWager.findMany({ where: { matchId: { in: openMatchIds }, status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } })
+    : [];
+
+  const bets = wagers.map(wager => {
+    const amount = Number(wager.amount);
+    const isSettled = wager.status === "SETTLED";
+    const isVoided = wager.status === "VOIDED";
+    let currentOdds: number | null = wager.closingOdds ? Number(wager.closingOdds) : null;
+
+    if (wager.match.status === "OPEN" && wager.status === "ACTIVE") {
+      const market = marketWagers.filter(w => w.matchId === wager.matchId && w.currency === wager.currency);
+      const teamA = market.filter(w => w.selectionTeamId === wager.match.teamAId).reduce((sum, w) => sum + Number(w.amount), 0);
+      const teamB = market.filter(w => w.selectionTeamId === wager.match.teamBId).reduce((sum, w) => sum + Number(w.amount), 0);
+      const live = calculateTyrMarket(teamA, teamB);
+      currentOdds = wager.selectionTeamId === wager.match.teamAId ? live.teamAOdds : live.teamBOdds;
+    }
+
+    const grossPayout = isSettled
+      ? Number(wager.payout ?? 0) + Number(wager.transactionFee)
+      : !isVoided && currentOdds !== null
+        ? floorCurrencyAmount(amount * currentOdds)
+        : null;
+    return {
+      id: wager.id,
+      createdAt: wager.createdAt.toISOString(),
+      currency: wager.currency,
+      amount: wager.amount.toString(),
+      status: wager.status,
+      selectionTeam: wager.selectionTeam.name,
+      match: {
+        bracket: wager.match.bracket,
+        round: wager.match.round,
+        matchNumber: wager.match.matchNumber,
+        status: wager.match.status,
+        teamA: wager.match.teamA?.name ?? "TBD",
+        teamB: wager.match.teamB?.name ?? "TBD",
+        winner: wager.match.winnerTeam?.name ?? null,
+        payoutAt: wager.match.payoutAt?.toISOString() ?? null,
+      },
+      odds: currentOdds,
+      grossPayout,
+      transactionFee: wager.transactionFee.toString(),
+      netPayout: isSettled ? wager.payout?.toString() ?? "0" : null,
+      outcome: isSettled ? (wager.match.winnerTeamId === wager.selectionTeamId ? "WON" : "LOST") : isVoided ? "VOIDED" : "PENDING",
+    };
+  });
+
+  const summary = Object.fromEntries(["PHP", "IDR", "MYR", "USD"].map(currency => {
+    const rows = bets.filter(b => b.currency === currency);
+    const settled = rows.filter(b => b.status === "SETTLED");
+    const active = rows.filter(b => b.status === "ACTIVE");
+    const totalStaked = rows.filter(b => b.status !== "VOIDED").reduce((sum, b) => sum + Number(b.amount), 0);
+    const confirmedReturns = settled.reduce((sum, b) => sum + Number(b.netPayout ?? 0), 0);
+    const potentialReturns = active.reduce((sum, b) => sum + (b.grossPayout ?? 0), 0);
+    return [currency, { totalStaked, confirmedReturns, potentialReturns, netResult: confirmedReturns - settled.reduce((sum, b) => sum + Number(b.amount), 0) }];
+  }).filter(([, value]) => (value as { totalStaked: number }).totalStaked > 0));
+
+  return NextResponse.json({ discordId: user.discordId, bets, summary }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+}
