@@ -7,6 +7,7 @@ import TyrMyBets from "./TyrMyBets";
 
 export const dynamic = "force-dynamic";
 const rounds = ["Round of 32", "Round of 16", "Quarter-finals", "Semi-finals", "Final"];
+const BETTING_CHANNEL_URL = "https://discord.com/channels/1488375000217026724/1488375001215406184";
 
 export default async function TyrCupPage() {
   const [teams, matches, wagers, isAdmin] = await Promise.all([
@@ -19,6 +20,7 @@ export default async function TyrCupPage() {
   const totalMatches = matches.length;
   const settled = matches.filter((m) => m.status === "SETTLED").length;
   const totalWagerCount = wagers.length;
+  const now = new Date();
   const fmt = (value: number, currency: string) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
   return <main className="min-h-screen bg-[#090d16] text-white">
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -46,14 +48,24 @@ export default async function TyrCupPage() {
               const lockedOdds = match.finalOdds as { teamA?: number | null; teamB?: number | null } | null;
               const teamAOdds = match.status === "OPEN" ? live.teamAOdds : lockedOdds?.teamA ?? null;
               const teamBOdds = match.status === "OPEN" ? live.teamBOdds : lockedOdds?.teamB ?? null;
+              const bettingOpen = match.status === "OPEN" && (!match.bettingClosesAt || match.bettingClosesAt > now);
+              const winnerOdds = match.winnerTeamId === match.teamAId ? teamAOdds : match.winnerTeamId === match.teamBId ? teamBOdds : null;
               return <article key={match.id} className="rounded-xl border border-white/10 bg-[#111827] p-3">
                 <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Match {match.matchNumber}</span><Status status={match.status} /></div>
-                <TeamLine name={match.teamA?.name ?? "TBD"} winner={match.winnerTeamId === match.teamAId} />
-                <div className="my-1 border-t border-white/5" />
-                <TeamLine name={match.teamB?.name ?? "TBD"} winner={match.winnerTeamId === match.teamBId} />
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+                  <div className="min-w-0">
+                    <TeamLine name={match.teamA?.name ?? "TBD"} winner={false} />
+                    <div className="my-1 border-t border-white/5" />
+                    <TeamLine name={match.teamB?.name ?? "TBD"} winner={false} />
+                  </div>
+                  <div className="flex min-w-[88px] items-center justify-center">
+                    {bettingOpen ? <a href={BETTING_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs font-bold text-amber-300 transition hover:border-amber-300/60 hover:bg-amber-400/20">Place Bet ↗</a> :
+                      match.status === "SETTLED" && match.winnerTeam ? <div className="text-center"><span className="block text-[9px] font-bold uppercase tracking-widest text-emerald-400">Winner</span><span className="mt-1 block max-w-[112px] truncate text-xs font-bold text-emerald-300">{match.winnerTeam.name}</span><span className="mt-1 block font-mono text-[11px] font-semibold text-amber-300">{winnerOdds?.toFixed(2) ?? "—"}x</span><span className="block text-[8px] uppercase tracking-wider text-slate-500">Final odds</span></div> : null}
+                  </div>
+                </div>
                 {(match.startsAt || match.endsAt || match.bettingClosesAt || match.payoutAt) && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/5 pt-2 text-[10px] text-slate-500">{match.startsAt && <ScheduleTime label="Start" value={match.startsAt} />}{match.endsAt && <ScheduleTime label="End" value={match.endsAt} />}{match.bettingClosesAt && <ScheduleTime label="Close" value={match.bettingClosesAt} />}{match.payoutAt && <ScheduleTime label="Payout" value={match.payoutAt} />}</div>}
-                {match.status === "OPEN" && match.bettingClosesAt && new Date(match.bettingClosesAt) <= new Date() && <p className="mt-2 text-xs text-amber-300">Bet collection deadline passed · awaiting market lock</p>}
-                <div className="mt-3 border-t border-white/5 pt-2"><div className="flex items-center justify-between text-xs"><span className="text-slate-400">Total betting pool</span><strong className="font-mono text-slate-100">{fx ? fmt(teamAPoolUsd + teamBPoolUsd, "USD") : "FX unavailable"}</strong></div><div className="mt-1 flex items-center justify-between text-xs"><span className="text-slate-400">Shared odds · {match.status === "OPEN" ? "live" : "locked"}</span><span className="font-mono font-semibold text-amber-300">{teamAOdds?.toFixed(2) ?? "—"}x / {teamBOdds?.toFixed(2) ?? "—"}x</span></div>{fx && <p className="mt-1 text-[10px] text-slate-600">USD equivalent · Wise mid-market · {new Date(fx.rateTime).toLocaleString()}</p>}</div>
+                {match.status === "OPEN" && match.bettingClosesAt && match.bettingClosesAt <= now && <p className="mt-2 text-xs text-amber-300">Bet collection deadline passed · awaiting market lock</p>}
+                <div className="mt-3 border-t border-white/5 pt-2"><div className="flex items-center justify-between text-xs"><span className="text-slate-400">Total betting pool</span><strong className="font-mono text-slate-100">{fx ? fmt(teamAPoolUsd + teamBPoolUsd, "USD") : "FX unavailable"}</strong></div><div className="mt-1 flex items-center justify-between text-xs"><span className="text-slate-400">{match.status === "SETTLED" ? "Final odds" : `Shared odds · ${match.status === "OPEN" ? "live" : "locked"}`}</span><span className="font-mono font-semibold text-amber-300">{teamAOdds?.toFixed(2) ?? "—"}x / {teamBOdds?.toFixed(2) ?? "—"}x</span></div>{fx && <p className="mt-1 text-[10px] text-slate-600">USD equivalent · Wise mid-market · {new Date(fx.rateTime).toLocaleString()}</p>}</div>
                 {match.status === "CLOSED" && <p className="mt-2 text-xs text-amber-300">Betting closed · closing odds locked</p>}
               </article>;
             })}</div></div>;
