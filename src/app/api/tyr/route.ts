@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getTyrAccess } from "@/lib/tyr/access";
 import { calculateTyrMarket } from "@/lib/tyr/odds";
+import { getTyrUsdRates, toTyrUsd, type TyrCurrency } from "@/lib/tyr/fx";
 
 export const dynamic = "force-dynamic";
 const currencies = ["PHP", "IDR", "MYR", "USD"] as const;
@@ -21,23 +22,25 @@ export async function GET() {
     prisma.tyrCupWager.findMany({ where: { status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } }),
     access ? prisma.tyrCupWager.findMany({ include: { match: true, selectionTeam: true }, orderBy: { createdAt: "desc" }, take: 500 }) : Promise.resolve([]),
   ]);
-  const marketByMatch: Record<string, Record<string, { teamAPool: number; teamBPool: number; teamAOdds: number | null; teamBOdds: number | null; totalPool: number }>> = {};
+  const fx = await getTyrUsdRates().catch(() => null);
+  const marketByMatch: Record<string, { teamAPoolUsd: number; teamBPoolUsd: number; teamAOdds: number | null; teamBOdds: number | null; totalPoolUsd: number }> = {};
   for (const match of matches) {
-    marketByMatch[match.id] = {};
-    for (const currency of currencies) {
-      const matchWagers = wagers.filter((w) => w.matchId === match.id && w.currency === currency);
-      const a = matchWagers.filter((w) => w.selectionTeamId === match.teamAId).reduce((sum, w) => sum + asNumber(w.amount), 0);
-      const b = matchWagers.filter((w) => w.selectionTeamId === match.teamBId).reduce((sum, w) => sum + asNumber(w.amount), 0);
-      const live = calculateTyrMarket(a, b);
-      const locked = match.finalOdds as Record<string, { teamA: number | null; teamB: number | null }> | null;
-      marketByMatch[match.id][currency] = match.status === "OPEN" ? live : { ...live, teamAOdds: locked?.[currency]?.teamA ?? null, teamBOdds: locked?.[currency]?.teamB ?? null };
-    }
+    const matchWagers = wagers.filter((w) => w.matchId === match.id);
+    const teamAPoolUsd = fx ? matchWagers.filter(w => w.selectionTeamId === match.teamAId).reduce((sum, w) => sum + toTyrUsd(asNumber(w.amount), w.currency as TyrCurrency, fx.rates), 0) : 0;
+    const teamBPoolUsd = fx ? matchWagers.filter(w => w.selectionTeamId === match.teamBId).reduce((sum, w) => sum + toTyrUsd(asNumber(w.amount), w.currency as TyrCurrency, fx.rates), 0) : 0;
+    const live = fx ? calculateTyrMarket(teamAPoolUsd, teamBPoolUsd) : { teamAOdds: null, teamBOdds: null };
+    const locked = match.finalOdds as { teamA?: number | null; teamB?: number | null } | null;
+    marketByMatch[match.id] = match.status === "OPEN"
+      ? { teamAPoolUsd, teamBPoolUsd, teamAOdds: live.teamAOdds, teamBOdds: live.teamBOdds, totalPoolUsd: teamAPoolUsd + teamBPoolUsd }
+      : { teamAPoolUsd, teamBPoolUsd, teamAOdds: locked?.teamA ?? null, teamBOdds: locked?.teamB ?? null, totalPoolUsd: teamAPoolUsd + teamBPoolUsd };
   }
   return NextResponse.json({
     rake: 0.09,
     teams,
     matches: matches.map((match) => ({ ...match, closedAt: match.closedAt?.toISOString() ?? null, settledAt: match.settledAt?.toISOString() ?? null })),
     markets: marketByMatch,
+    fxRates: fx?.rates ?? null,
+    fxRateTime: fx?.rateTime ?? null,
     adminWagers: adminWagers.map((w) => ({ ...w, amount: w.amount.toString(), closingOdds: w.closingOdds?.toString() ?? null, payout: w.payout?.toString() ?? null, transactionFee: w.transactionFee.toString(), createdAt: w.createdAt.toISOString() })),
     subAdmins: admin ? await prisma.tyrCupSubAdmin.findMany({ orderBy: { createdAt: "desc" } }) : [],
     accessRole: access?.role ?? null,
@@ -151,26 +154,18 @@ export async function POST(request: Request) {
     const matchId = String(body.matchId ?? "");
     const match = await prisma.tyrCupMatch.findUnique({ where: { id: matchId } });
     if (!match || match.status !== "OPEN" || !match.teamAId || !match.teamBId) return bad("Match must have two teams and be open before closing.", 409);
+    const fx = await getTyrUsdRates().catch(() => null);
+    if (!fx) return bad("Wise exchange rates are unavailable. Check WISE_API_TOKEN and try again.", 503);
     const active = await prisma.tyrCupWager.findMany({ where: { matchId, status: "ACTIVE" } });
-    const odds: Record<string, { teamA: number | null; teamB: number | null }> = {};
+    const teamAPoolUsd = active.filter(w => w.selectionTeamId === match.teamAId).reduce((sum, w) => sum + toTyrUsd(asNumber(w.amount), w.currency as TyrCurrency, fx.rates), 0);
+    const teamBPoolUsd = active.filter(w => w.selectionTeamId === match.teamBId).reduce((sum, w) => sum + toTyrUsd(asNumber(w.amount), w.currency as TyrCurrency, fx.rates), 0);
+    const market = calculateTyrMarket(teamAPoolUsd, teamBPoolUsd);
+    const odds = { teamA: market.teamAOdds, teamB: market.teamBOdds, fxRatesToUsd: fx.rates, fxRateTime: fx.rateTime };
     const closing: { id: string; closingOdds: Prisma.Decimal }[] = [];
-    const zero = new Prisma.Decimal(0);
-    const rake = new Prisma.Decimal("0.09");
-    for (const currency of currencies) {
-      const selected = active.filter((w) => w.currency === currency);
-      const a = selected.filter((w) => w.selectionTeamId === match.teamAId).reduce((sum, w) => sum.add(w.amount), zero);
-      const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((sum, w) => sum.add(w.amount), zero);
-      const decimalOdds = (own: Prisma.Decimal, opposing: Prisma.Decimal) => own.gt(0)
-        ? new Prisma.Decimal(1).plus(new Prisma.Decimal(1).minus(rake).mul(opposing).div(own).toDecimalPlaces(6, Prisma.Decimal.ROUND_DOWN))
-        : null;
-      const aOdds = decimalOdds(a, b);
-      const bOdds = decimalOdds(b, a);
-      odds[currency] = { teamA: aOdds?.toNumber() ?? null, teamB: bOdds?.toNumber() ?? null };
-      for (const wager of selected) {
-        const value = wager.selectionTeamId === match.teamAId ? aOdds : bOdds;
-        if (!value) return bad("Unable to calculate closing odds for an empty selection pool.", 409);
-        closing.push({ id: wager.id, closingOdds: value });
-      }
+    for (const wager of active) {
+      const value = wager.selectionTeamId === match.teamAId ? market.teamAOdds : market.teamBOdds;
+      if (value === null) return bad("Unable to calculate closing odds for an empty selection pool.", 409);
+      closing.push({ id: wager.id, closingOdds: new Prisma.Decimal(value) });
     }
     await prisma.$transaction(async (tx) => {
       for (const item of closing) await tx.tyrCupWager.update({ where: { id: item.id }, data: { closingOdds: item.closingOdds } });
@@ -200,18 +195,22 @@ export async function POST(request: Request) {
     }); } catch { return bad("Enter valid non-negative transaction fees for each currency."); }
     if (payouts.some(p => p.transactionFee.isNegative())) return bad("Transaction fees cannot be negative.");
     if (payouts.some(p => p.payout.isNegative())) return bad("Transaction fee cannot exceed a winning wager amount.");
-    // Verify exact Decimal totals against the available pool after the 9% losing-pool rake.
-    for (const currency of currencies) {
-      const pool = active.filter((w) => w.currency === currency);
-      const winners = pool.filter((w) => w.selectionTeamId === winnerTeamId);
-      const losers = pool.filter((w) => w.selectionTeamId !== winnerTeamId);
-      const totalPool = pool.reduce((sum, w) => sum.add(w.amount), zero);
-      const losingPool = losers.reduce((sum, w) => sum.add(w.amount), zero);
-      const available = totalPool.minus(losingPool.mul("0.09"));
-      const winningIds = new Set(winners.map((w) => w.id));
-      const due = payouts.filter((p) => winningIds.has(p.id)).reduce((sum, p) => sum.add(p.payout), zero);
-      if (due.gt(available)) return bad("Settlement blocked: payout would exceed the available pool.", 409);
+    // Solvency is checked across the unified USD pool using the exact FX snapshot
+    // captured when the market was closed.
+    const finalOdds = match.finalOdds as { fxRatesToUsd?: Record<string, number> } | null;
+    const fxRates = finalOdds?.fxRatesToUsd;
+    if (!fxRates || currencies.some(currency => typeof fxRates[currency] !== "number" || fxRates[currency] <= 0)) {
+      return bad("The locked Wise FX snapshot is missing. Settlement is blocked for safety.", 409);
     }
+    const toUsd = (amount: Prisma.Decimal, currency: string) => amount.toNumber() * Number(fxRates[currency]);
+    const totalPoolUsd = active.reduce((sum, wager) => sum + toUsd(wager.amount, wager.currency), 0);
+    const losingPoolUsd = active.filter(w => w.selectionTeamId !== winnerTeamId).reduce((sum, wager) => sum + toUsd(wager.amount, wager.currency), 0);
+    const dueUsd = payouts.reduce((sum, payout) => {
+      const wager = active.find(item => item.id === payout.id)!;
+      return sum + toUsd(payout.payout, wager.currency);
+    }, 0);
+    const availableUsd = totalPoolUsd - losingPoolUsd * 0.09;
+    if (dueUsd > availableUsd + 0.000001) return bad("Settlement blocked: unified USD payouts would exceed the available pool.", 409);
     await prisma.$transaction(async (tx) => {
       for (const payout of payouts) await tx.tyrCupWager.update({ where: { id: payout.id }, data: { status: "SETTLED", payout: payout.payout, transactionFee: payout.transactionFee, settledAt: new Date() } });
       await tx.tyrCupMatch.update({ where: { id: matchId }, data: { winnerTeamId, status: "SETTLED", settledAt: new Date() } });
