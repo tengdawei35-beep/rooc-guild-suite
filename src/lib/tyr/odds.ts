@@ -1,6 +1,11 @@
 export const TYR_HOUSE_RAKE = 0.09;
 export const TYR_RETAINED_POOL = 1 - TYR_HOUSE_RAKE;
 
+// A balanced, no-wager market opens at 1.91x on each side (9% rake).
+// This is a display-only starting quote: it does not create virtual wagers,
+// alter the recorded pool, or participate in closing odds and settlement.
+export const TYR_INITIAL_BALANCED_ODDS = 1 + TYR_RETAINED_POOL;
+
 export function calculateTyrOdds(teamPool: number, opposingPool: number) {
   if (teamPool <= 0) return null;
   const raw = 1 + TYR_RETAINED_POOL * opposingPool / teamPool;
@@ -13,9 +18,10 @@ export function floorCurrencyAmount(value: number) {
 }
 
 export function calculateTyrMarket(teamAPool: number, teamBPool: number) {
+  const hasNoWagers = teamAPool <= 0 && teamBPool <= 0;
   return {
-    teamAOdds: calculateTyrOdds(teamAPool, teamBPool),
-    teamBOdds: calculateTyrOdds(teamBPool, teamAPool),
+    teamAOdds: hasNoWagers ? TYR_INITIAL_BALANCED_ODDS : calculateTyrOdds(teamAPool, teamBPool),
+    teamBOdds: hasNoWagers ? TYR_INITIAL_BALANCED_ODDS : calculateTyrOdds(teamBPool, teamAPool),
     teamAPool,
     teamBPool,
     totalPool: teamAPool + teamBPool,
