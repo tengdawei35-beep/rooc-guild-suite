@@ -177,12 +177,15 @@ export async function POST(request: Request) {
     const zero = new Prisma.Decimal(0);
     if (match.payoutAt && new Date() < match.payoutAt) return bad("Payouts are scheduled for a later time.", 409);
     const feeMap = body.transactionFees && typeof body.transactionFees === "object" ? body.transactionFees as Record<string, unknown> : {};
-    const payouts = active.map((wager) => {
+    let payouts: { id: string; gross: Prisma.Decimal; transactionFee: Prisma.Decimal; payout: Prisma.Decimal }[];
+    try { payouts = active.map((wager) => {
       const gross = wager.selectionTeamId === winnerTeamId ? wager.amount.mul(wager.closingOdds ?? zero).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN) : zero;
-      const fee = new Prisma.Decimal(String(feeMap[wager.currency] ?? "0"));
+      const feeNumber = Number(feeMap[wager.currency] ?? 0);
+      if (!Number.isFinite(feeNumber) || feeNumber < 0) throw new Error("Invalid transaction fee.");
+      const fee = new Prisma.Decimal(feeNumber.toFixed(4));
       const transactionFee = gross.gt(0) ? fee : zero;
       return { id: wager.id, gross, transactionFee, payout: gross.minus(transactionFee) };
-    });
+    }); } catch { return bad("Enter valid non-negative transaction fees for each currency."); }
     if (payouts.some(p => p.transactionFee.isNegative())) return bad("Transaction fees cannot be negative.");
     if (payouts.some(p => p.payout.isNegative())) return bad("Transaction fee cannot exceed a winning wager amount.");
     // Verify exact Decimal totals against the available pool after the 9% losing-pool rake.
