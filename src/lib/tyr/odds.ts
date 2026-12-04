@@ -3,7 +3,9 @@ export const TYR_RETAINED_POOL = 1 - TYR_HOUSE_RAKE;
 
 export function calculateTyrOdds(teamPool: number, opposingPool: number) {
   if (teamPool <= 0) return null;
-  return Number((1 + TYR_RETAINED_POOL * opposingPool / teamPool).toFixed(6));
+  const raw = 1 + TYR_RETAINED_POOL * opposingPool / teamPool;
+  // Always round down: rounding to nearest could create a tiny overpayment at settlement.
+  return Math.floor((raw + Number.EPSILON) * 1_000_000) / 1_000_000;
 }
 
 export function floorCurrencyAmount(value: number) {
