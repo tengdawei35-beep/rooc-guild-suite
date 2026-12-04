@@ -102,16 +102,22 @@ export async function POST(request: Request) {
     const active = await prisma.tyrCupWager.findMany({ where: { matchId, status: "ACTIVE" } });
     const odds: Record<string, { teamA: number | null; teamB: number | null }> = {};
     const closing: { id: string; closingOdds: Prisma.Decimal }[] = [];
+    const zero = new Prisma.Decimal(0);
+    const rake = new Prisma.Decimal("0.09");
     for (const currency of currencies) {
       const selected = active.filter((w) => w.currency === currency);
-      const a = selected.filter((w) => w.selectionTeamId === match.teamAId).reduce((s, w) => s + asNumber(w.amount), 0);
-      const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((s, w) => s + asNumber(w.amount), 0);
-      const market = calculateTyrMarket(a, b);
-      odds[currency] = { teamA: market.teamAOdds, teamB: market.teamBOdds };
+      const a = selected.filter((w) => w.selectionTeamId === match.teamAId).reduce((sum, w) => sum.add(w.amount), zero);
+      const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((sum, w) => sum.add(w.amount), zero);
+      const decimalOdds = (own: Prisma.Decimal, opposing: Prisma.Decimal) => own.gt(0)
+        ? new Prisma.Decimal(1).plus(new Prisma.Decimal(1).minus(rake).mul(opposing).div(own).toDecimalPlaces(6, Prisma.Decimal.ROUND_DOWN))
+        : null;
+      const aOdds = decimalOdds(a, b);
+      const bOdds = decimalOdds(b, a);
+      odds[currency] = { teamA: aOdds?.toNumber() ?? null, teamB: bOdds?.toNumber() ?? null };
       for (const wager of selected) {
-        const value = wager.selectionTeamId === match.teamAId ? market.teamAOdds : market.teamBOdds;
-        if (value === null) return bad("Unable to calculate closing odds for an empty selection pool.", 409);
-        closing.push({ id: wager.id, closingOdds: new Prisma.Decimal(value.toFixed(6)) });
+        const value = wager.selectionTeamId === match.teamAId ? aOdds : bOdds;
+        if (!value) return bad("Unable to calculate closing odds for an empty selection pool.", 409);
+        closing.push({ id: wager.id, closingOdds: value });
       }
     }
     await prisma.$transaction(async (tx) => {
@@ -127,21 +133,27 @@ export async function POST(request: Request) {
     const match = await prisma.tyrCupMatch.findUnique({ where: { id: matchId } });
     if (!match || match.status !== "CLOSED" || ![match.teamAId, match.teamBId].includes(winnerTeamId)) return bad("Close the match and select one of its teams as winner.", 409);
     const active = await prisma.tyrCupWager.findMany({ where: { matchId, status: "ACTIVE" } });
-    const payouts = active.map((wager) => {
-      const raw = wager.selectionTeamId === winnerTeamId ? asNumber(wager.amount) * asNumber(wager.closingOdds ?? 0) : 0;
-      return { id: wager.id, payout: floorCurrencyAmount(raw) };
-    });
-    // Explicitly verify total payout cannot exceed the total pool less the 9% losing-pool rake.
+    const zero = new Prisma.Decimal(0);
+    const payouts = active.map((wager) => ({
+      id: wager.id,
+      payout: wager.selectionTeamId === winnerTeamId
+        ? wager.amount.mul(wager.closingOdds ?? zero).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN)
+        : zero,
+    }));
+    // Verify exact Decimal totals against the available pool after the 9% losing-pool rake.
     for (const currency of currencies) {
       const pool = active.filter((w) => w.currency === currency);
       const winners = pool.filter((w) => w.selectionTeamId === winnerTeamId);
       const losers = pool.filter((w) => w.selectionTeamId !== winnerTeamId);
-      const available = pool.reduce((s, w) => s + asNumber(w.amount), 0) - losers.reduce((s, w) => s + asNumber(w.amount), 0) * 0.09;
-      const due = payouts.filter((p) => winners.some((w) => w.id === p.id)).reduce((s, p) => s + p.payout, 0);
-      if (due - available > 0.000001) return bad("Settlement blocked: payout would exceed the available pool.", 409);
+      const totalPool = pool.reduce((sum, w) => sum.add(w.amount), zero);
+      const losingPool = losers.reduce((sum, w) => sum.add(w.amount), zero);
+      const available = totalPool.minus(losingPool.mul("0.09"));
+      const winningIds = new Set(winners.map((w) => w.id));
+      const due = payouts.filter((p) => winningIds.has(p.id)).reduce((sum, p) => sum.add(p.payout), zero);
+      if (due.gt(available)) return bad("Settlement blocked: payout would exceed the available pool.", 409);
     }
     await prisma.$transaction(async (tx) => {
-      for (const payout of payouts) await tx.tyrCupWager.update({ where: { id: payout.id }, data: { status: "SETTLED", payout: new Prisma.Decimal(payout.payout.toFixed(2)), settledAt: new Date() } });
+      for (const payout of payouts) await tx.tyrCupWager.update({ where: { id: payout.id }, data: { status: "SETTLED", payout: payout.payout, settledAt: new Date() } });
       await tx.tyrCupMatch.update({ where: { id: matchId }, data: { winnerTeamId, status: "SETTLED", settledAt: new Date() } });
       if (match.round < 5) {
         const nextMatchNumber = Math.ceil(match.matchNumber / 2);
