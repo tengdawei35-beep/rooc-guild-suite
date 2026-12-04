@@ -64,7 +64,9 @@ export async function POST(request: Request) {
     const reason = String(body.reason ?? "").trim();
     if (!/^\\d{5,25}$/.test(discordId) || !currencies.includes(currency as Currency) || !Number.isFinite(amountNumber) || amountNumber === 0 || Math.abs(amountNumber) > 1000000000000 || !reason || reason.length > 240) return bad("Enter a valid Discord ID, currency, non-zero adjustment and reason.");
     const amount = new Prisma.Decimal(amountNumber.toFixed(4));
-    const result = await prisma.$transaction(async tx => {
+    if (amount.isZero()) return bad("Adjustment must be at least 0.0001 in the selected currency.");
+    let result;
+    try { result = await prisma.$transaction(async tx => {
       const wallet = await tx.tyrCupWallet.upsert({ where: { discordId_currency: { discordId, currency: currency as Currency } }, create: { discordId, currency: currency as Currency }, update: {} });
       if (amount.isNegative()) {
         const debit = await tx.tyrCupWallet.updateMany({ where: { id: wallet.id, balance: { gte: amount.abs() } }, data: { balance: { decrement: amount.abs() } } });
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
       const updated = await tx.tyrCupWallet.findUniqueOrThrow({ where: { id: wallet.id } });
       await tx.tyrCupWalletTransaction.create({ data: { walletId: wallet.id, type: amount.isNegative() ? "ADMIN_DEBIT" : "ADMIN_CREDIT", amount, balanceAfter: updated.balance, reason, performedByDiscordId: operatorDiscordId } });
       return updated;
-    }).catch(error => { throw error; });
+    }); } catch (error) { return bad(error instanceof Error ? error.message : "Unable to adjust wallet balance.", 409); }
     return NextResponse.json({ success: true, balance: result.balance.toString() });
   }
 
@@ -161,6 +163,7 @@ export async function POST(request: Request) {
     if (match.bettingClosesAt && new Date() >= match.bettingClosesAt) return bad("The scheduled betting collection deadline has passed.", 409);
     if (![match.teamAId, match.teamBId].includes(selectionTeamId)) return bad("The selected team is not part of this match.");
     const stake = new Prisma.Decimal(amount.toFixed(4));
+    if (stake.isZero()) return bad("Stake must be at least 0.0001 in the selected currency.");
     try {
       await prisma.$transaction(async tx => {
         const wallet = await tx.tyrCupWallet.upsert({ where: { discordId_currency: { discordId, currency: currency as Currency } }, create: { discordId, currency: currency as Currency }, update: {} });
