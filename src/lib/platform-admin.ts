@@ -1,12 +1,13 @@
-import { prisma } from "@/lib/prisma";
 import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { getActiveImpersonation } from "@/lib/impersonation";
 
 function getConfiguredAdminDiscordIds() {
-  const configured =
-    process.env.PLATFORM_ADMIN_DISCORD_ID ??
-    process.env.ADMIN_DISCORD_USER_IDS ??
-    "";
+  const configured = [
+    process.env.PLATFORM_ADMIN_DISCORD_ID,
+    process.env.ADMIN_DISCORD_USER_IDS,
+  ]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .join(",");
 
   return new Set(
     configured
