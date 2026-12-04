@@ -38,7 +38,10 @@ export default function TyrMyBets() {
       setError(e instanceof Error ? e.message : "Unable to load your bets.");
     } finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   return <section id="my-bets" className="mt-8 scroll-mt-6 rounded-2xl border border-amber-400/20 bg-[#111827] p-5 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
