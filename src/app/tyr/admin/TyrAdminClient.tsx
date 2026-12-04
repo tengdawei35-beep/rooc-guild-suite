@@ -12,7 +12,7 @@ export default function TyrAdminClient(){
  const [bracket,setBracket]=useState<"A"|"B">("A"),[teamText,setTeamText]=useState("");
  const [matchId,setMatchId]=useState(""),[discordId,setDiscordId]=useState(""),[selection,setSelection]=useState(""),[amount,setAmount]=useState(""),[currency,setCurrency]=useState("MYR");
  async function refresh(){const r=await fetch("/api/tyr",{cache:"no-store"});const j=await r.json();if(!r.ok)throw new Error(j.error??"Unable to load Tyr Cup data.");setData(j);}
- useEffect(()=>{refresh().catch(e=>setError(e.message));},[]);
+ useEffect(()=>{const timer=window.setTimeout(()=>{refresh().catch(e=>setError(e.message));},0);return()=>window.clearTimeout(timer);},[]);
  const selectedMatch=data?.matches.find(m=>m.id===matchId);
  const availableMatches=data?.matches.filter(m=>m.status==="OPEN"&&m.teamA&&m.teamB)??[];
  async function act(payload:Record<string,unknown>,success:string){setBusy(true);setError("");setNotice("");try{const r=await fetch("/api/tyr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const j=await r.json();if(!r.ok)throw new Error(j.error??"Action failed.");setNotice(success);await refresh();}catch(e){setError(e instanceof Error?e.message:"Action failed.");}finally{setBusy(false);}}
