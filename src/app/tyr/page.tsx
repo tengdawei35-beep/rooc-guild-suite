@@ -67,8 +67,8 @@ function Stat({label,value}:{label:string;value:string}) { return <div className
 function Status({status}:{status:string}) { return <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${status==="OPEN"?"bg-emerald-400/10 text-emerald-300":status==="CLOSED"?"bg-amber-400/10 text-amber-300":"bg-slate-700 text-slate-300"}`}>{status}</span>; }
 function TeamLine({name,winner}:{name:string;winner:boolean}) { return <div className="flex items-center justify-between gap-2 py-1"><span className={`truncate text-sm ${winner?"font-bold text-emerald-300":"text-slate-200"}`}>{name}</span>{winner&&<span className="text-[10px] font-bold text-emerald-400">WINNER</span>}</div>; }
 
-function ScheduleTime({label,value}:{label:string;value:string}) {
-  const date = new Date(value);
+function ScheduleTime({label,value}:{label:string;value:Date}) {
+  const date = value;
   const dateText = date.toLocaleDateString("en", { day: "numeric", month: "short" });
   const timeText = date.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false });
   return <span className="inline-flex items-center gap-1 whitespace-nowrap" title={date.toLocaleString()}>
