@@ -51,7 +51,7 @@ export default async function TyrCupPage() {
                 <TeamLine name={match.teamA?.name ?? "TBD"} winner={match.winnerTeamId === match.teamAId} />
                 <div className="my-1 border-t border-white/5" />
                 <TeamLine name={match.teamB?.name ?? "TBD"} winner={match.winnerTeamId === match.teamBId} />
-                {(match.startsAt || match.endsAt || match.bettingClosesAt || match.payoutAt) && <div className="mt-2 grid grid-cols-2 gap-1 border-t border-white/5 pt-2 text-[10px] text-slate-500">{match.startsAt && <span>Starts: {new Date(match.startsAt).toLocaleString()}</span>}{match.endsAt && <span>Ends: {new Date(match.endsAt).toLocaleString()}</span>}{match.bettingClosesAt && <span>Betting closes: {new Date(match.bettingClosesAt).toLocaleString()}</span>}{match.payoutAt && <span>Payout: {new Date(match.payoutAt).toLocaleString()}</span>}</div>}
+                {(match.startsAt || match.endsAt || match.bettingClosesAt || match.payoutAt) && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/5 pt-2 text-[10px] text-slate-500">{match.startsAt && <ScheduleTime label="Start" value={match.startsAt} />}{match.endsAt && <ScheduleTime label="End" value={match.endsAt} />}{match.bettingClosesAt && <ScheduleTime label="Close" value={match.bettingClosesAt} />}{match.payoutAt && <ScheduleTime label="Payout" value={match.payoutAt} />}</div>}
                 {match.status === "OPEN" && match.bettingClosesAt && new Date(match.bettingClosesAt) <= new Date() && <p className="mt-2 text-xs text-amber-300">Bet collection deadline passed · awaiting market lock</p>}
                 {currencyMarkets.length > 0 && <div className="mt-3 border-t border-white/5 pt-2"><p className="mb-1 text-[10px] uppercase tracking-widest text-slate-500">Live odds · per currency</p>{currencyMarkets.map((market) => <div key={market.currency} className="flex items-center justify-between py-0.5 text-xs"><span className="text-slate-400">{market.currency} · {fmt(market.totalPool,market.currency)}</span><span className="font-mono text-amber-300">{market.teamAOdds?.toFixed(2) ?? "—"}x / {market.teamBOdds?.toFixed(2) ?? "—"}x</span></div>)}</div>}
                 {match.status === "CLOSED" && <p className="mt-2 text-xs text-amber-300">Betting closed · closing odds locked</p>}
@@ -66,3 +66,13 @@ export default async function TyrCupPage() {
 function Stat({label,value}:{label:string;value:string}) { return <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><p className="text-[10px] uppercase tracking-widest text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>; }
 function Status({status}:{status:string}) { return <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${status==="OPEN"?"bg-emerald-400/10 text-emerald-300":status==="CLOSED"?"bg-amber-400/10 text-amber-300":"bg-slate-700 text-slate-300"}`}>{status}</span>; }
 function TeamLine({name,winner}:{name:string;winner:boolean}) { return <div className="flex items-center justify-between gap-2 py-1"><span className={`truncate text-sm ${winner?"font-bold text-emerald-300":"text-slate-200"}`}>{name}</span>{winner&&<span className="text-[10px] font-bold text-emerald-400">WINNER</span>}</div>; }
+
+function ScheduleTime({label,value}:{label:string;value:string}) {
+  const date = new Date(value);
+  const dateText = date.toLocaleDateString("en", { day: "numeric", month: "short" });
+  const timeText = date.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap" title={date.toLocaleString()}>
+    <span className="text-slate-600">{label}</span>
+    <span className="font-medium tabular-nums text-slate-300">{dateText} · {timeText}</span>
+  </span>;
+}
