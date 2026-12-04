@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { prisma } from "@/lib/prisma";
 import { calculateTyrMarket, floorCurrencyAmount } from "@/lib/tyr/odds";
+import { getTyrUsdRates, toTyrUsd, type TyrCurrency } from "@/lib/tyr/fx";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export async function GET() {
     ? await prisma.tyrCupWager.findMany({ where: { matchId: { in: openMatchIds }, status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } })
     : [];
 
+  const fx = await getTyrUsdRates().catch(() => null);
+
   const bets = wagers.map(wager => {
     const amount = Number(wager.amount);
     const isSettled = wager.status === "SETTLED";
@@ -26,11 +29,13 @@ export async function GET() {
     let currentOdds: number | null = wager.closingOdds ? Number(wager.closingOdds) : null;
 
     if (wager.match.status === "OPEN" && wager.status === "ACTIVE") {
-      const market = marketWagers.filter(w => w.matchId === wager.matchId && w.currency === wager.currency);
-      const teamA = market.filter(w => w.selectionTeamId === wager.match.teamAId).reduce((sum, w) => sum + Number(w.amount), 0);
-      const teamB = market.filter(w => w.selectionTeamId === wager.match.teamBId).reduce((sum, w) => sum + Number(w.amount), 0);
-      const live = calculateTyrMarket(teamA, teamB);
-      currentOdds = wager.selectionTeamId === wager.match.teamAId ? live.teamAOdds : live.teamBOdds;
+      if (fx) {
+        const market = marketWagers.filter(w => w.matchId === wager.matchId);
+        const teamA = market.filter(w => w.selectionTeamId === wager.match.teamAId).reduce((sum, w) => sum + toTyrUsd(Number(w.amount), w.currency as TyrCurrency, fx.rates), 0);
+        const teamB = market.filter(w => w.selectionTeamId === wager.match.teamBId).reduce((sum, w) => sum + toTyrUsd(Number(w.amount), w.currency as TyrCurrency, fx.rates), 0);
+        const live = calculateTyrMarket(teamA, teamB);
+        currentOdds = wager.selectionTeamId === wager.match.teamAId ? live.teamAOdds : live.teamBOdds;
+      } else currentOdds = null;
     }
 
     const grossPayout = isSettled
