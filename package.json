@@ -16,7 +16,8 @@
     "export:ro3-calibration": "tsx scripts/export-ro3-scoring-calibration-cohort.ts",
     "report:ro3-sensitivity": "tsx scripts/report-ro3-sensitivity.ts",
     "test:security": "tsx --test tests/security-upload-validation.test.ts",
-    "test:preferred-party": "tsx --test src/lib/events/preferred-party-core.test.ts"
+    "test:preferred-party": "tsx --test src/lib/events/preferred-party-core.test.ts",
+    "test:tyr": "tsx --test src/lib/tyr/odds.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",

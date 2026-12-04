@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { getPlatformAdmin } from "@/lib/platform-admin";
+import { calculateTyrMarket } from "@/lib/tyr/odds";
+
+export const dynamic = "force-dynamic";
+const currencies = ["PHP", "IDR", "MYR", "USD"] as const;
+const rounds = ["Round of 32", "Round of 16", "Quarter-finals", "Semi-finals", "Final"];
+
+export default async function TyrCupPage() {
+  const [teams, matches, wagers, isAdmin] = await Promise.all([
+    prisma.tyrCupTeam.findMany({ orderBy: [{ bracket: "asc" }, { seed: "asc" }] }),
+    prisma.tyrCupMatch.findMany({ include: { teamA: true, teamB: true, winnerTeam: true }, orderBy: [{ bracket: "asc" }, { round: "asc" }, { matchNumber: "asc" }] }),
+    prisma.tyrCupWager.findMany({ where: { status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } }),
+    getPlatformAdmin(),
+  ]);
+  const totalMatches = matches.length;
+  const settled = matches.filter((m) => m.status === "SETTLED").length;
+  const totalWagerCount = wagers.length;
+  const fmt = (value: number, currency: string) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+  return <main className="min-h-screen bg-[#090d16] text-white">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <header className="flex flex-col gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-end sm:justify-between">
+        <div><p className="text-xs font-bold uppercase tracking-[0.28em] text-amber-400">HMDL · Special Event</p><h1 className="mt-2 text-4xl font-black tracking-tight sm:text-5xl">TYR CUP <span className="text-amber-400">EXCHANGE</span></h1><p className="mt-2 text-sm text-slate-400">Two 32-team single-elimination brackets · Dynamic pool odds · 9% house rake</p></div>
+        {isAdmin && <Link href="/tyr/admin" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-300 hover:bg-amber-500/20">Manage tournament →</Link>}
+      </header>
+      <section className="mt-6 grid grid-cols-3 gap-3">
+        <Stat label="Matches" value={String(totalMatches || 62)} />
+        <Stat label="Settled" value={String(settled)} />
+        <Stat label="Active wagers" value={String(totalWagerCount)} />
+      </section>
+      {teams.length === 0 ? <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-10 text-center"><h2 className="text-xl font-bold">Brackets are being prepared</h2><p className="mt-2 text-sm text-slate-400">Tournament teams and matchups will appear here once entered by the administrator.</p></div> :
+        <div className="mt-8 grid gap-8 xl:grid-cols-2">{(["A","B"] as const).map((bracket) => <section key={bracket}>
+          <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-bold">Bracket {bracket}</h2><span className="text-xs uppercase tracking-widest text-slate-500">{teams.filter((t) => t.bracket === bracket).length}/32 teams</span></div>
+          <div className="space-y-5">{[1,2,3,4,5].map((round) => {
+            const items = matches.filter((m) => m.bracket === bracket && m.round === round);
+            if (!items.length) return null;
+            return <div key={round}><h3 className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{rounds[round-1]}</h3><div className="grid gap-2 sm:grid-cols-2">{items.map((match) => {
+              const lockedOdds = match.finalOdds as Record<string, { teamA: number | null; teamB: number | null }> | null;
+              const currencyMarkets = currencies.map((currency) => {
+                const selected = wagers.filter((w) => w.matchId === match.id && w.currency === currency);
+                const a = selected.filter((w) => w.selectionTeamId === match.teamAId).reduce((s,w) => s+Number(w.amount),0);
+                const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((s,w) => s+Number(w.amount),0);
+                const live = calculateTyrMarket(a,b);
+                return match.status === "OPEN" ? { currency, ...live } : { currency, ...live, teamAOdds: lockedOdds?.[currency]?.teamA ?? null, teamBOdds: lockedOdds?.[currency]?.teamB ?? null };
+              }).filter((m) => m.totalPool > 0);
+              return <article key={match.id} className="rounded-xl border border-white/10 bg-[#111827] p-3">
+                <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Match {match.matchNumber}</span><Status status={match.status} /></div>
+                <TeamLine name={match.teamA?.name ?? "TBD"} winner={match.winnerTeamId === match.teamAId} />
+                <div className="my-1 border-t border-white/5" />
+                <TeamLine name={match.teamB?.name ?? "TBD"} winner={match.winnerTeamId === match.teamBId} />
+                {currencyMarkets.length > 0 && <div className="mt-3 border-t border-white/5 pt-2"><p className="mb-1 text-[10px] uppercase tracking-widest text-slate-500">Live odds · per currency</p>{currencyMarkets.map((market) => <div key={market.currency} className="flex items-center justify-between py-0.5 text-xs"><span className="text-slate-400">{market.currency} · {fmt(market.totalPool,market.currency)}</span><span className="font-mono text-amber-300">{market.teamAOdds?.toFixed(2) ?? "—"}x / {market.teamBOdds?.toFixed(2) ?? "—"}x</span></div>)}</div>}
+                {match.status === "CLOSED" && <p className="mt-2 text-xs text-amber-300">Betting closed · closing odds locked</p>}
+              </article>;
+            })}</div></div>;
+          })}</div>
+        </section>)}</div>}
+      <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-5 text-slate-500">Displayed odds are indicative until betting closes. All accepted wagers in the same currency and match receive the same closing odds. House rake: 9% of the opposing pool. No payments or deposits are processed by this module.</footer>
+    </div>
+  </main>;
+}
+function Stat({label,value}:{label:string;value:string}) { return <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><p className="text-[10px] uppercase tracking-widest text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>; }
+function Status({status}:{status:string}) { return <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${status==="OPEN"?"bg-emerald-400/10 text-emerald-300":status==="CLOSED"?"bg-amber-400/10 text-amber-300":"bg-slate-700 text-slate-300"}`}>{status}</span>; }
+function TeamLine({name,winner}:{name:string;winner:boolean}) { return <div className="flex items-center justify-between gap-2 py-1"><span className={`truncate text-sm ${winner?"font-bold text-emerald-300":"text-slate-200"}`}>{name}</span>{winner&&<span className="text-[10px] font-bold text-emerald-400">WINNER</span>}</div>; }
