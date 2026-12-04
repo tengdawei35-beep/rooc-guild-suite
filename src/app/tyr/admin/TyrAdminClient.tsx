@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Team = { id:string; bracket:"A"|"B"; name:string; seed:number };
 type Match = { id:string; bracket:"A"|"B"; round:number; matchNumber:number; teamA:Team|null; teamB:Team|null; teamAId:string|null; teamBId:string|null; winnerTeamId:string|null; status:"OPEN"|"CLOSED"|"SETTLED" };
