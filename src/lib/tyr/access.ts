@@ -7,10 +7,9 @@ export async function getTyrAccess() {
   if (admin) return { role: "ADMIN" as const, user: admin };
   const session = await getSession();
   if (!session) return null;
-  const [user, subAdmin] = await Promise.all([
-    prisma.user.findUnique({ where: { id: session.userId } }),
-    prisma.tyrCupSubAdmin.findFirst({ where: { active: true, discordId: { in: (await prisma.user.findUnique({ where: { id: session.userId }, select: { discordId: true } }))?.discordId ?? "" } } }),
-  ]);
-  if (!user || !subAdmin || subAdmin.discordId !== user.discordId) return null;
+  const user = await prisma.user.findUnique({ where: { id: session.userId } });
+  if (!user) return null;
+  const subAdmin = await prisma.tyrCupSubAdmin.findUnique({ where: { discordId: user.discordId } });
+  if (!subAdmin?.active) return null;
   return { role: "SUB_ADMIN" as const, user };
 }
