@@ -13,10 +13,12 @@ function asNumber(value: Prisma.Decimal | number | string) { return Number(value
 function bad(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 
 export async function GET() {
-  const [teams, matches, wagers] = await Promise.all([
+  const admin = await getPlatformAdmin();
+  const [teams, matches, wagers, adminWagers] = await Promise.all([
     prisma.tyrCupTeam.findMany({ orderBy: [{ bracket: "asc" }, { seed: "asc" }] }),
     prisma.tyrCupMatch.findMany({ include: { teamA: true, teamB: true, winnerTeam: true }, orderBy: [{ bracket: "asc" }, { round: "asc" }, { matchNumber: "asc" }] }),
     prisma.tyrCupWager.findMany({ where: { status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } }),
+    admin ? prisma.tyrCupWager.findMany({ include: { match: true, selectionTeam: true }, orderBy: { createdAt: "desc" }, take: 500 }) : Promise.resolve([]),
   ]);
   const marketByMatch: Record<string, Record<string, { teamAPool: number; teamBPool: number; teamAOdds: number | null; teamBOdds: number | null; totalPool: number }>> = {};
   for (const match of matches) {
@@ -33,6 +35,7 @@ export async function GET() {
     teams,
     matches: matches.map((match) => ({ ...match, closedAt: match.closedAt?.toISOString() ?? null, settledAt: match.settledAt?.toISOString() ?? null })),
     markets: marketByMatch,
+    adminWagers: adminWagers.map((w) => ({ ...w, amount: w.amount.toString(), closingOdds: w.closingOdds?.toString() ?? null, payout: w.payout?.toString() ?? null, createdAt: w.createdAt.toISOString() })),
   });
 }
 
