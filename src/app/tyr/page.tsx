@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getTyrAccess } from "@/lib/tyr/access";
 import { calculateTyrMarket } from "@/lib/tyr/odds";
+import TyrMyBets from "./TyrMyBets";
 
 export const dynamic = "force-dynamic";
 const currencies = ["PHP", "IDR", "MYR", "USD"] as const;
@@ -29,6 +30,7 @@ export default async function TyrCupPage() {
         <Stat label="Settled" value={String(settled)} />
         <Stat label="Active wagers" value={String(totalWagerCount)} />
       </section>
+      <TyrMyBets />
       {teams.length === 0 ? <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-10 text-center"><h2 className="text-xl font-bold">Brackets are being prepared</h2><p className="mt-2 text-sm text-slate-400">Tournament teams and matchups will appear here once entered by the administrator.</p></div> :
         <div className="mt-8 grid gap-8 xl:grid-cols-2">{(["A","B"] as const).map((bracket) => <section key={bracket}>
           <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-bold">Bracket {bracket}</h2><span className="text-xs uppercase tracking-widest text-slate-500">{teams.filter((t) => t.bracket === bracket).length}/32 teams</span></div>

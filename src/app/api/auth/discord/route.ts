@@ -16,9 +16,10 @@ export async function GET(request: Request) {
 
   const requestUrl = new URL(request.url);
   const applyToken = requestUrl.searchParams.get("apply");
+  const requestedReturnPath = requestUrl.searchParams.get("returnTo");
   const returnPath = applyToken && /^[A-Za-z0-9_-]{20,200}$/.test(applyToken)
     ? `/apply/${applyToken}`
-    : null;
+    : requestedReturnPath === "/tyr" ? "/tyr" : null;
 
   const redirectUri = `${appUrl}/api/auth/discord/callback`;
   const state = randomBytes(32).toString("hex");
