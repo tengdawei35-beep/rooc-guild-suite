@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getPlatformAdmin } from "@/lib/platform-admin";
-import { calculateTyrMarket, floorCurrencyAmount } from "@/lib/tyr/odds";
+import { calculateTyrMarket } from "@/lib/tyr/odds";
 
 export const dynamic = "force-dynamic";
 const currencies = ["PHP", "IDR", "MYR", "USD"] as const;
@@ -53,11 +53,11 @@ export async function POST(request: Request) {
     if (!brackets.includes(bracket as typeof brackets[number]) || names.length !== 32 || new Set(names.map((n) => n.toLowerCase())).size !== 32) {
       return bad("Enter exactly 32 unique team names for Bracket A or B.");
     }
-    const existingWagers = await prisma.tyrCupWager.count({ where: { match: { bracket } } });
+    const existingWagers = await prisma.tyrCupWager.count({ where: { match: { bracket: bracket as "A" | "B" } } });
     if (existingWagers) return bad("This bracket already has wager records and cannot be reset.");
     const seedOrder = [1,32,16,17,8,25,9,24,4,29,13,20,5,28,12,21,2,31,15,18,7,26,10,23,3,30,14,19,6,27,11,22];
     await prisma.$transaction(async (tx) => {
-      await tx.tyrCupMatch.deleteMany({ where: { bracket } });
+      await tx.tyrCupMatch.deleteMany({ where: { bracket: bracket as "A" | "B" } });
       await tx.tyrCupTeam.deleteMany({ where: { bracket } });
       const created = await Promise.all(names.map((name, index) => tx.tyrCupTeam.create({ data: { bracket: bracket as "A" | "B", name, seed: index + 1 } })));
       const bySeed = new Map(created.map((team) => [team.seed, team]));
