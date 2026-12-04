@@ -10,6 +10,11 @@ export async function GET() {
   const user = await getCurrentPlatformUser();
   if (!user) return NextResponse.json({ error: "Sign in with Discord to view your bets." }, { status: 401 });
 
+  const [wallets, walletTransactions] = await Promise.all([
+    prisma.tyrCupWallet.findMany({ where: { discordId: user.discordId }, orderBy: { currency: "asc" } }),
+    prisma.tyrCupWalletTransaction.findMany({ where: { wallet: { discordId: user.discordId } }, include: { wallet: true }, orderBy: { createdAt: "desc" }, take: 50 }),
+  ]);
+
   const wagers = await prisma.tyrCupWager.findMany({
     where: { discordId: user.discordId },
     include: { selectionTeam: true, match: { include: { teamA: true, teamB: true, winnerTeam: true } } },
@@ -78,5 +83,11 @@ export async function GET() {
     return [currency, { totalStaked, confirmedReturns, potentialReturns, netResult: confirmedReturns - settled.reduce((sum, b) => sum + Number(b.amount), 0) }];
   }).filter(([, value]) => (value as { totalStaked: number }).totalStaked > 0));
 
-  return NextResponse.json({ discordId: user.discordId, bets, summary }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+  return NextResponse.json({
+    discordId: user.discordId,
+    bets,
+    summary,
+    balances: wallets.map(wallet => ({ currency: wallet.currency, balance: wallet.balance.toString() })),
+    transactions: walletTransactions.map(tx => ({ id: tx.id, currency: tx.wallet.currency, type: tx.type, amount: tx.amount.toString(), balanceAfter: tx.balanceAfter.toString(), reason: tx.reason, createdAt: tx.createdAt.toISOString() })),
+  }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
 }

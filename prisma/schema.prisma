@@ -1223,12 +1223,40 @@ model TyrCupWager {
   enteredByDiscordId String
   voidedAt DateTime?
   settledAt DateTime?
+  walletFunded Boolean @default(false)
   match TyrCupMatch @relation(fields: [matchId], references: [id], onDelete: Restrict)
   selectionTeam TyrCupTeam @relation(fields: [selectionTeamId], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now())
   @@index([matchId, currency, status])
   @@index([discordId, createdAt])
   @@index([selectionTeamId])
+}
+
+
+model TyrCupWallet {
+  id String @id @default(cuid())
+  discordId String
+  currency TyrCurrency
+  balance Decimal @default(0) @db.Decimal(20, 4)
+  transactions TyrCupWalletTransaction[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([discordId, currency])
+  @@index([discordId])
+}
+
+model TyrCupWalletTransaction {
+  id String @id @default(cuid())
+  walletId String
+  type String
+  amount Decimal @db.Decimal(20, 4)
+  balanceAfter Decimal @db.Decimal(20, 4)
+  reason String
+  referenceWagerId String? @unique
+  performedByDiscordId String?
+  wallet TyrCupWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@index([walletId, createdAt])
 }
 
 model TyrCupSubAdmin {
