@@ -25,11 +25,13 @@ export default function TyrMyBets() {
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const response = await fetch("/api/tyr/my-bets", { cache: "no-store" });
       const payload = await response.json();
+      setNeedsSignIn(response.status === 401);
       if (!response.ok) throw new Error(payload.error ?? "Unable to load your bets.");
       setData(payload);
     } catch (e) {
@@ -43,7 +45,7 @@ export default function TyrMyBets() {
       <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">Personal dashboard</p><h2 className="mt-1 text-2xl font-black">My Bets</h2><p className="mt-1 text-sm text-slate-400">Your wagers, locked odds and payout status across both brackets.</p></div>
       <button onClick={() => void load()} disabled={loading} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 disabled:opacity-50">{loading ? "Refreshing…" : "Refresh"}</button>
     </div>
-    {error ? <div className="mt-5 rounded-xl border border-white/10 bg-[#0b1220] p-5 text-center"><p className="text-sm text-slate-300">{error}</p><a href="/api/auth/discord" className="mt-3 inline-flex rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950">Sign in with Discord</a><p className="mt-2 text-xs text-slate-500">Use the same Discord account whose ID was provided when your wager was recorded.</p></div>
+    {error ? <div className="mt-5 rounded-xl border border-white/10 bg-[#0b1220] p-5 text-center"><p className="text-sm text-slate-300">{error}</p>{needsSignIn && <><a href="/api/auth/discord?returnTo=%2Ftyr" className="mt-3 inline-flex rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950">Sign in with Discord</a><p className="mt-2 text-xs text-slate-500">Use the same Discord account whose ID was provided when your wager was recorded.</p></>}</div>
     : loading && !data ? <p className="py-8 text-center text-sm text-slate-400">Loading your wagers…</p>
     : !data?.bets.length ? <div className="mt-5 rounded-xl border border-dashed border-white/10 p-8 text-center"><p className="font-semibold text-slate-200">No wagers found</p><p className="mt-1 text-sm text-slate-500">Wagers recorded against your signed-in Discord account will appear here.</p></div>
     : <>
