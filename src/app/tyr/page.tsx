@@ -45,7 +45,7 @@ export default async function TyrCupPage() {
                 const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((s,w) => s+Number(w.amount),0);
                 const live = calculateTyrMarket(a,b);
                 return match.status === "OPEN" ? { currency, ...live } : { currency, ...live, teamAOdds: lockedOdds?.[currency]?.teamA ?? null, teamBOdds: lockedOdds?.[currency]?.teamB ?? null };
-              }).filter((m) => m.totalPool > 0);
+              });
               return <article key={match.id} className="rounded-xl border border-white/10 bg-[#111827] p-3">
                 <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Match {match.matchNumber}</span><Status status={match.status} /></div>
                 <TeamLine name={match.teamA?.name ?? "TBD"} winner={match.winnerTeamId === match.teamAId} />
