@@ -91,6 +91,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   }
 
+  if (body.action === "updateRoundSchedule") {
+    if (!admin) return bad("Only the primary administrator can change match schedules.", 403);
+    const bracket = String(body.bracket ?? "");
+    const round = Number(body.round);
+    if (!brackets.includes(bracket as typeof brackets[number]) || !Number.isInteger(round) || round < 1 || round > 5) return bad("Select a valid bracket and round.");
+    const parseDate = (value: unknown) => value ? new Date(String(value)) : null;
+    const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt), bettingClosesAt = parseDate(body.bettingClosesAt), payoutAt = parseDate(body.payoutAt);
+    if ([startsAt, endsAt, bettingClosesAt, payoutAt].some(d => d && !Number.isFinite(d.getTime()))) return bad("One or more schedule dates are invalid.");
+    if (startsAt && endsAt && endsAt < startsAt) return bad("Match end must be after match start.");
+    if (startsAt && bettingClosesAt && bettingClosesAt > startsAt) return bad("Betting must close no later than match start.");
+    if (payoutAt && endsAt && payoutAt < endsAt) return bad("Payout time must be after match end.");
+    const result = await prisma.tyrCupMatch.updateMany({ where: { bracket: bracket as "A" | "B", round, status: "OPEN" }, data: { startsAt, endsAt, bettingClosesAt, payoutAt } });
+    if (result.count === 0) return bad("There are no open matches left to schedule in this round.", 409);
+    return NextResponse.json({ success: true, updatedCount: result.count });
+  }
+
   if (body.action === "updateSchedule") {
     if (!admin) return bad("Only the primary administrator can change match schedules.", 403);
     const matchId = String(body.matchId ?? "");
