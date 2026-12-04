@@ -27,7 +27,9 @@ export async function GET() {
       const matchWagers = wagers.filter((w) => w.matchId === match.id && w.currency === currency);
       const a = matchWagers.filter((w) => w.selectionTeamId === match.teamAId).reduce((sum, w) => sum + asNumber(w.amount), 0);
       const b = matchWagers.filter((w) => w.selectionTeamId === match.teamBId).reduce((sum, w) => sum + asNumber(w.amount), 0);
-      marketByMatch[match.id][currency] = calculateTyrMarket(a, b);
+      const live = calculateTyrMarket(a, b);
+      const locked = match.finalOdds as Record<string, { teamA: number | null; teamB: number | null }> | null;
+      marketByMatch[match.id][currency] = match.status === "OPEN" ? live : { ...live, teamAOdds: locked?.[currency]?.teamA ?? null, teamBOdds: locked?.[currency]?.teamB ?? null };
     }
   }
   return NextResponse.json({
