@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getPlatformAdmin } from "@/lib/platform-admin";
+import { getTyrAccess } from "@/lib/tyr/access";
 import { calculateTyrMarket } from "@/lib/tyr/odds";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +13,13 @@ function asNumber(value: Prisma.Decimal | number | string) { return Number(value
 function bad(message: string, status = 400) { return NextResponse.json({ error: message }, { status }); }
 
 export async function GET() {
-  const admin = await getPlatformAdmin();
+  const access = await getTyrAccess();
+  const admin = access?.role === "ADMIN";
   const [teams, matches, wagers, adminWagers] = await Promise.all([
     prisma.tyrCupTeam.findMany({ orderBy: [{ bracket: "asc" }, { seed: "asc" }] }),
     prisma.tyrCupMatch.findMany({ include: { teamA: true, teamB: true, winnerTeam: true }, orderBy: [{ bracket: "asc" }, { round: "asc" }, { matchNumber: "asc" }] }),
     prisma.tyrCupWager.findMany({ where: { status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } }),
-    admin ? prisma.tyrCupWager.findMany({ include: { match: true, selectionTeam: true }, orderBy: { createdAt: "desc" }, take: 500 }) : Promise.resolve([]),
+    access ? prisma.tyrCupWager.findMany({ include: { match: true, selectionTeam: true }, orderBy: { createdAt: "desc" }, take: 500 }) : Promise.resolve([]),
   ]);
   const marketByMatch: Record<string, Record<string, { teamAPool: number; teamBPool: number; teamAOdds: number | null; teamBOdds: number | null; totalPool: number }>> = {};
   for (const match of matches) {
@@ -37,17 +38,22 @@ export async function GET() {
     teams,
     matches: matches.map((match) => ({ ...match, closedAt: match.closedAt?.toISOString() ?? null, settledAt: match.settledAt?.toISOString() ?? null })),
     markets: marketByMatch,
-    adminWagers: adminWagers.map((w) => ({ ...w, amount: w.amount.toString(), closingOdds: w.closingOdds?.toString() ?? null, payout: w.payout?.toString() ?? null, createdAt: w.createdAt.toISOString() })),
+    adminWagers: adminWagers.map((w) => ({ ...w, amount: w.amount.toString(), closingOdds: w.closingOdds?.toString() ?? null, payout: w.payout?.toString() ?? null, transactionFee: w.transactionFee.toString(), createdAt: w.createdAt.toISOString() })),
+    subAdmins: admin ? await prisma.tyrCupSubAdmin.findMany({ orderBy: { createdAt: "desc" } }) : [],
+    accessRole: access?.role ?? null,
   });
 }
 
 export async function POST(request: Request) {
-  const admin = await getPlatformAdmin();
-  if (!admin) return bad("Platform administrator access required.", 403);
+  const access = await getTyrAccess();
+  if (!access) return bad("Tyr Cup operator access required.", 403);
+  const admin = access.role === "ADMIN";
+  const operatorDiscordId = access.user.discordId;
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return bad("Invalid request body."); }
 
   if (body.action === "setupBracket") {
+    if (!admin) return bad("Only the primary administrator can edit brackets.", 403);
     const bracket = String(body.bracket);
     const names = Array.isArray(body.teams) ? body.teams.map((v) => String(v).trim()).filter(Boolean) : [];
     if (!brackets.includes(bracket as typeof brackets[number]) || names.length !== 32 || new Set(names.map((n) => n.toLowerCase())).size !== 32) {
@@ -73,6 +79,33 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   }
 
+  if (body.action === "manageSubAdmin") {
+    if (!admin) return bad("Only the primary administrator can manage sub-admins.", 403);
+    const discordId = String(body.discordId ?? "").trim();
+    if (!/^\\d{5,25}$/.test(discordId)) return bad("Enter a valid numeric Discord ID.");
+    if (body.enabled === false) {
+      await prisma.tyrCupSubAdmin.updateMany({ where: { discordId }, data: { active: false } });
+    } else {
+      await prisma.tyrCupSubAdmin.upsert({ where: { discordId }, create: { discordId, addedByDiscordId: operatorDiscordId, active: true }, update: { active: true } });
+    }
+    return NextResponse.json({ success: true });
+  }
+
+  if (body.action === "updateSchedule") {
+    if (!admin) return bad("Only the primary administrator can change match schedules.", 403);
+    const matchId = String(body.matchId ?? "");
+    const match = await prisma.tyrCupMatch.findUnique({ where: { id: matchId } });
+    if (!match || match.status !== "OPEN") return bad("Only open matches can be rescheduled.", 409);
+    const parseDate = (value: unknown) => value ? new Date(String(value)) : null;
+    const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt), bettingClosesAt = parseDate(body.bettingClosesAt), payoutAt = parseDate(body.payoutAt);
+    if ([startsAt, endsAt, bettingClosesAt, payoutAt].some(d => d && !Number.isFinite(d.getTime()))) return bad("One or more schedule dates are invalid.");
+    if (startsAt && endsAt && endsAt < startsAt) return bad("Match end must be after match start.");
+    if (startsAt && bettingClosesAt && bettingClosesAt > startsAt) return bad("Betting must close no later than match start.");
+    if (payoutAt && endsAt && payoutAt < endsAt) return bad("Payout time must be after match end.");
+    await prisma.tyrCupMatch.update({ where: { id: matchId }, data: { startsAt, endsAt, bettingClosesAt, payoutAt } });
+    return NextResponse.json({ success: true });
+  }
+
   if (body.action === "addWager") {
     const matchId = String(body.matchId ?? "");
     const selectionTeamId = String(body.selectionTeamId ?? "");
@@ -82,12 +115,14 @@ export async function POST(request: Request) {
     if (!matchId || !selectionTeamId || !/^\d{5,25}$/.test(discordId) || !currencies.includes(currency as Currency) || !Number.isFinite(amount) || amount <= 0) return bad("Enter a valid Discord ID, match, selection, currency and positive amount.");
     const match = await prisma.tyrCupMatch.findUnique({ where: { id: matchId } });
     if (!match || match.status !== "OPEN") return bad("This match is not accepting wagers.", 409);
+    if (match.bettingClosesAt && new Date() >= match.bettingClosesAt) return bad("The scheduled betting collection deadline has passed.", 409);
     if (![match.teamAId, match.teamBId].includes(selectionTeamId)) return bad("The selected team is not part of this match.");
-    await prisma.tyrCupWager.create({ data: { matchId, selectionTeamId, discordId, currency: currency as Currency, amount: new Prisma.Decimal(amount.toFixed(4)), enteredByDiscordId: admin.discordId } });
+    await prisma.tyrCupWager.create({ data: { matchId, selectionTeamId, discordId, currency: currency as Currency, amount: new Prisma.Decimal(amount.toFixed(4)), enteredByDiscordId: operatorDiscordId } });
     return NextResponse.json({ success: true }, { status: 201 });
   }
 
   if (body.action === "voidWager") {
+    if (!admin) return bad("Only the primary administrator can void wagers.", 403);
     const wagerId = String(body.wagerId ?? "");
     const wager = await prisma.tyrCupWager.findUnique({ where: { id: wagerId }, include: { match: true } });
     if (!wager || wager.status !== "ACTIVE" || wager.match.status !== "OPEN") return bad("Only active wagers on open matches can be voided.", 409);
@@ -96,6 +131,7 @@ export async function POST(request: Request) {
   }
 
   if (body.action === "closeMatch") {
+    if (!admin) return bad("Only the primary administrator can close markets.", 403);
     const matchId = String(body.matchId ?? "");
     const match = await prisma.tyrCupMatch.findUnique({ where: { id: matchId } });
     if (!match || match.status !== "OPEN" || !match.teamAId || !match.teamBId) return bad("Match must have two teams and be open before closing.", 409);
@@ -128,18 +164,22 @@ export async function POST(request: Request) {
   }
 
   if (body.action === "settleMatch") {
+    if (!admin) return bad("Only the primary administrator can settle matches.", 403);
     const matchId = String(body.matchId ?? "");
     const winnerTeamId = String(body.winnerTeamId ?? "");
     const match = await prisma.tyrCupMatch.findUnique({ where: { id: matchId } });
     if (!match || match.status !== "CLOSED" || ![match.teamAId, match.teamBId].includes(winnerTeamId)) return bad("Close the match and select one of its teams as winner.", 409);
     const active = await prisma.tyrCupWager.findMany({ where: { matchId, status: "ACTIVE" } });
     const zero = new Prisma.Decimal(0);
-    const payouts = active.map((wager) => ({
-      id: wager.id,
-      payout: wager.selectionTeamId === winnerTeamId
-        ? wager.amount.mul(wager.closingOdds ?? zero).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN)
-        : zero,
-    }));
+    if (match.payoutAt && new Date() < match.payoutAt) return bad("Payouts are scheduled for a later time.", 409);
+    const fee = new Prisma.Decimal(String(body.transactionFee ?? "0"));
+    if (fee.isNegative()) return bad("Transaction fee cannot be negative.");
+    const payouts = active.map((wager) => {
+      const gross = wager.selectionTeamId === winnerTeamId ? wager.amount.mul(wager.closingOdds ?? zero).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN) : zero;
+      const transactionFee = gross.gt(0) ? fee : zero;
+      return { id: wager.id, gross, transactionFee, payout: gross.minus(transactionFee) };
+    });
+    if (payouts.some(p => p.payout.isNegative())) return bad("Transaction fee cannot exceed a winning wager amount.");
     // Verify exact Decimal totals against the available pool after the 9% losing-pool rake.
     for (const currency of currencies) {
       const pool = active.filter((w) => w.currency === currency);
@@ -153,7 +193,7 @@ export async function POST(request: Request) {
       if (due.gt(available)) return bad("Settlement blocked: payout would exceed the available pool.", 409);
     }
     await prisma.$transaction(async (tx) => {
-      for (const payout of payouts) await tx.tyrCupWager.update({ where: { id: payout.id }, data: { status: "SETTLED", payout: payout.payout, settledAt: new Date() } });
+      for (const payout of payouts) await tx.tyrCupWager.update({ where: { id: payout.id }, data: { status: "SETTLED", payout: payout.payout, transactionFee: payout.transactionFee, settledAt: new Date() } });
       await tx.tyrCupMatch.update({ where: { id: matchId }, data: { winnerTeamId, status: "SETTLED", settledAt: new Date() } });
       if (match.round < 5) {
         const nextMatchNumber = Math.ceil(match.matchNumber / 2);
@@ -164,5 +204,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, settledWagers: payouts.length });
   }
 
+  if (!admin) return bad("Only the primary administrator can perform this action.", 403);
   return bad("Unknown action.");
 }
