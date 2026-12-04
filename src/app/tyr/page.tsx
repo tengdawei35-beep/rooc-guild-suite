@@ -36,11 +36,13 @@ export default async function TyrCupPage() {
             const items = matches.filter((m) => m.bracket === bracket && m.round === round);
             if (!items.length) return null;
             return <div key={round}><h3 className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{rounds[round-1]}</h3><div className="grid gap-2 sm:grid-cols-2">{items.map((match) => {
+              const lockedOdds = match.finalOdds as Record<string, { teamA: number | null; teamB: number | null }> | null;
               const currencyMarkets = currencies.map((currency) => {
                 const selected = wagers.filter((w) => w.matchId === match.id && w.currency === currency);
                 const a = selected.filter((w) => w.selectionTeamId === match.teamAId).reduce((s,w) => s+Number(w.amount),0);
                 const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((s,w) => s+Number(w.amount),0);
-                return { currency, ...calculateTyrMarket(a,b) };
+                const live = calculateTyrMarket(a,b);
+                return match.status === "OPEN" ? { currency, ...live } : { currency, ...live, teamAOdds: lockedOdds?.[currency]?.teamA ?? null, teamBOdds: lockedOdds?.[currency]?.teamB ?? null };
               }).filter((m) => m.totalPool > 0);
               return <article key={match.id} className="rounded-xl border border-white/10 bg-[#111827] p-3">
                 <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Match {match.matchNumber}</span><Status status={match.status} /></div>
