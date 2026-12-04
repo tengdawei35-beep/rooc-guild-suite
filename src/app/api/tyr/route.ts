@@ -83,10 +83,6 @@ export async function POST(request: Request) {
     if (!admin) return bad("Only the primary administrator can manage sub-admins.", 403);
     const discordId = String(body.discordId ?? "").trim();
     if (!/^\d{5,25}$/.test(discordId)) return bad("Enter a valid numeric Discord ID.");
-    if (body.enabled !== false) {
-      const existingUser = await prisma.user.findUnique({ where: { discordId }, select: { id: true } });
-      if (!existingUser) return bad("This Discord ID must be linked to an existing HMDL account before it can be made a sub-admin.");
-    }
     if (body.enabled === false) {
       await prisma.tyrCupSubAdmin.updateMany({ where: { discordId }, data: { active: false } });
     } else {
