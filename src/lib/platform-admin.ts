@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { getActiveImpersonation } from "@/lib/impersonation";
 
 function getConfiguredAdminDiscordIds() {
@@ -17,15 +17,9 @@ function getConfiguredAdminDiscordIds() {
 }
 
 export async function getOriginalPlatformAdmin() {
-  const session = await getSession();
-
-  if (!session) {
-    return null;
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-  });
+  // Platform sign-in issues rooc_platform_session. Do not rely on the
+  // legacy guild-scoped rooc_session cookie for platform-level permissions.
+  const user = await getCurrentPlatformUser();
 
   if (!user || !getConfiguredAdminDiscordIds().has(user.discordId)) {
     return null;
