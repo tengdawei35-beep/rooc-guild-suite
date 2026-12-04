@@ -91,6 +91,11 @@ export async function GET(request: Request) {
     await setPlatformUserSession(user.id);
     await ensureGuildMembershipsForDiscordUser({ userId: user.id, discordId: discordUserId, username: discordUsername });
 
+    if (applicantReturn === "/tyr") {
+      cookieStore.set(OAUTH_RETURN_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+      return NextResponse.redirect(new URL("/tyr", url.origin));
+    }
+
     let memberships = await prisma.guildMembership.findMany({
       where: { userId: user.id },
       include: { guild: true },
