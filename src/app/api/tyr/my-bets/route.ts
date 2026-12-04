@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { prisma } from "@/lib/prisma";
 import { calculateTyrMarket, floorCurrencyAmount } from "@/lib/tyr/odds";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Sign in with Discord to view your bets." }, { status: 401 });
-
-  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { discordId: true } });
-  if (!user) return NextResponse.json({ error: "Your HMDL account could not be found." }, { status: 401 });
+  const user = await getCurrentPlatformUser();
+  if (!user) return NextResponse.json({ error: "Sign in with Discord to view your bets." }, { status: 401 });
 
   const wagers = await prisma.tyrCupWager.findMany({
     where: { discordId: user.discordId },
