@@ -1184,6 +1184,10 @@ model TyrCupTeam {
 
 model TyrCupMatch {
   id String @id @default(cuid())
+  startsAt DateTime?
+  endsAt DateTime?
+  bettingClosesAt DateTime?
+  payoutAt DateTime?
   bracket TyrBracket
   round Int
   matchNumber Int
@@ -1215,6 +1219,7 @@ model TyrCupWager {
   status TyrWagerStatus @default(ACTIVE)
   closingOdds Decimal? @db.Decimal(12, 6)
   payout Decimal? @db.Decimal(20, 4)
+  transactionFee Decimal @default(0) @db.Decimal(20, 4)
   enteredByDiscordId String
   voidedAt DateTime?
   settledAt DateTime?
@@ -1224,4 +1229,14 @@ model TyrCupWager {
   @@index([matchId, currency, status])
   @@index([discordId, createdAt])
   @@index([selectionTeamId])
+}
+
+model TyrCupSubAdmin {
+  id String @id @default(cuid())
+  discordId String @unique
+  active Boolean @default(true)
+  addedByDiscordId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([active])
 }
