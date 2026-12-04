@@ -49,6 +49,8 @@ jobs:
         run: npm run test:billing
       - name: Preferred Party core regression tests
         run: npm run test:preferred-party
+      - name: Tyr Cup odds and solvency tests
+        run: npm run test:tyr
       - name: Generate Prisma Client
         run: npx prisma generate
       - name: Apply migrations
