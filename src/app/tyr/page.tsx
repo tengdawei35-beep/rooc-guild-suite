@@ -2,10 +2,10 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getTyrAccess } from "@/lib/tyr/access";
 import { calculateTyrMarket } from "@/lib/tyr/odds";
+import { getTyrUsdRates, toTyrUsd, type TyrCurrency } from "@/lib/tyr/fx";
 import TyrMyBets from "./TyrMyBets";
 
 export const dynamic = "force-dynamic";
-const currencies = ["PHP", "IDR", "MYR", "USD"] as const;
 const rounds = ["Round of 32", "Round of 16", "Quarter-finals", "Semi-finals", "Final"];
 
 export default async function TyrCupPage() {
@@ -15,6 +15,7 @@ export default async function TyrCupPage() {
     prisma.tyrCupWager.findMany({ where: { status: "ACTIVE" }, select: { matchId: true, selectionTeamId: true, amount: true, currency: true } }),
     getTyrAccess(),
   ]);
+  const fx = await getTyrUsdRates().catch(() => null);
   const totalMatches = matches.length;
   const settled = matches.filter((m) => m.status === "SETTLED").length;
   const totalWagerCount = wagers.length;
@@ -38,14 +39,13 @@ export default async function TyrCupPage() {
             const items = matches.filter((m) => m.bracket === bracket && m.round === round);
             if (!items.length) return null;
             return <div key={round}><h3 className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{rounds[round-1]}</h3><div className="grid gap-2 sm:grid-cols-2">{items.map((match) => {
-              const lockedOdds = match.finalOdds as Record<string, { teamA: number | null; teamB: number | null }> | null;
-              const currencyMarkets = currencies.map((currency) => {
-                const selected = wagers.filter((w) => w.matchId === match.id && w.currency === currency);
-                const a = selected.filter((w) => w.selectionTeamId === match.teamAId).reduce((s,w) => s+Number(w.amount),0);
-                const b = selected.filter((w) => w.selectionTeamId === match.teamBId).reduce((s,w) => s+Number(w.amount),0);
-                const live = calculateTyrMarket(a,b);
-                return match.status === "OPEN" ? { currency, ...live } : { currency, ...live, teamAOdds: lockedOdds?.[currency]?.teamA ?? null, teamBOdds: lockedOdds?.[currency]?.teamB ?? null };
-              });
+              const matchWagers = wagers.filter(w => w.matchId === match.id);
+              const teamAPoolUsd = fx ? matchWagers.filter(w => w.selectionTeamId === match.teamAId).reduce((sum,w) => sum + toTyrUsd(Number(w.amount), w.currency as TyrCurrency, fx.rates), 0) : 0;
+              const teamBPoolUsd = fx ? matchWagers.filter(w => w.selectionTeamId === match.teamBId).reduce((sum,w) => sum + toTyrUsd(Number(w.amount), w.currency as TyrCurrency, fx.rates), 0) : 0;
+              const live = fx ? calculateTyrMarket(teamAPoolUsd, teamBPoolUsd) : { teamAOdds: null, teamBOdds: null };
+              const lockedOdds = match.finalOdds as { teamA?: number | null; teamB?: number | null } | null;
+              const teamAOdds = match.status === "OPEN" ? live.teamAOdds : lockedOdds?.teamA ?? null;
+              const teamBOdds = match.status === "OPEN" ? live.teamBOdds : lockedOdds?.teamB ?? null;
               return <article key={match.id} className="rounded-xl border border-white/10 bg-[#111827] p-3">
                 <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Match {match.matchNumber}</span><Status status={match.status} /></div>
                 <TeamLine name={match.teamA?.name ?? "TBD"} winner={match.winnerTeamId === match.teamAId} />
@@ -53,13 +53,13 @@ export default async function TyrCupPage() {
                 <TeamLine name={match.teamB?.name ?? "TBD"} winner={match.winnerTeamId === match.teamBId} />
                 {(match.startsAt || match.endsAt || match.bettingClosesAt || match.payoutAt) && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/5 pt-2 text-[10px] text-slate-500">{match.startsAt && <ScheduleTime label="Start" value={match.startsAt} />}{match.endsAt && <ScheduleTime label="End" value={match.endsAt} />}{match.bettingClosesAt && <ScheduleTime label="Close" value={match.bettingClosesAt} />}{match.payoutAt && <ScheduleTime label="Payout" value={match.payoutAt} />}</div>}
                 {match.status === "OPEN" && match.bettingClosesAt && new Date(match.bettingClosesAt) <= new Date() && <p className="mt-2 text-xs text-amber-300">Bet collection deadline passed · awaiting market lock</p>}
-                {currencyMarkets.length > 0 && <div className="mt-3 border-t border-white/5 pt-2"><p className="mb-1 text-[10px] uppercase tracking-widest text-slate-500">Live odds · per currency</p>{currencyMarkets.map((market) => <div key={market.currency} className="flex items-center justify-between py-0.5 text-xs"><span className="text-slate-400">{market.currency} · {fmt(market.totalPool,market.currency)}</span><span className="font-mono text-amber-300">{market.teamAOdds?.toFixed(2) ?? "—"}x / {market.teamBOdds?.toFixed(2) ?? "—"}x</span></div>)}</div>}
+                <div className="mt-3 border-t border-white/5 pt-2"><div className="flex items-center justify-between text-xs"><span className="text-slate-400">Total betting pool</span><strong className="font-mono text-slate-100">{fx ? fmt(teamAPoolUsd + teamBPoolUsd, "USD") : "FX unavailable"}</strong></div><div className="mt-1 flex items-center justify-between text-xs"><span className="text-slate-400">Shared odds · {match.status === "OPEN" ? "live" : "locked"}</span><span className="font-mono font-semibold text-amber-300">{teamAOdds?.toFixed(2) ?? "—"}x / {teamBOdds?.toFixed(2) ?? "—"}x</span></div>{fx && <p className="mt-1 text-[10px] text-slate-600">USD equivalent · Wise mid-market · {new Date(fx.rateTime).toLocaleString()}</p>}</div>
                 {match.status === "CLOSED" && <p className="mt-2 text-xs text-amber-300">Betting closed · closing odds locked</p>}
               </article>;
             })}</div></div>;
           })}</div>
         </section>)}</div>}
-      <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-5 text-slate-500">Displayed odds are indicative until betting closes. All accepted wagers in the same currency and match receive the same closing odds. House rake: 9% of the opposing pool. Any transaction fee is deducted from winning amounts before payout. No payments or deposits are processed by this module.</footer>
+      <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-5 text-slate-500">Displayed odds are indicative until betting closes. All accepted wagers across currencies in the same match receive the same closing odds. Pool totals and odds use Wise mid-market rates converted to USD. House rake: 9% of the opposing pool. Any transaction fee is deducted from winning amounts before payout. No payments or deposits are processed by this module.</footer>
     </div>
   </main>;
 }
