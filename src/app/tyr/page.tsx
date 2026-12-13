@@ -37,8 +37,8 @@ export default async function TyrCupPage() {
       {teams.length === 0 ? <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-10 text-center"><h2 className="text-xl font-bold">Brackets are being prepared</h2><p className="mt-2 text-sm text-slate-400">Tournament teams and matchups will appear here once entered by the administrator.</p></div> :
         <div className="mt-8 grid gap-8 xl:grid-cols-2">{(["A","B"] as const).map((bracket) => <section key={bracket}>
           <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-bold">Bracket {bracket}</h2><span className="text-xs uppercase tracking-widest text-slate-500">{teams.filter((t) => t.bracket === bracket).length}/32 teams</span></div>
-          <div className="space-y-5">{[1,2,3,4,5].map((round) => {
-            const items = matches.filter((m) => m.bracket === bracket && m.round === round);
+          {(() => { const bracketMatches = matches.filter((m) => m.bracket === bracket); const renderRounds = (subset: typeof matches) => <div className="space-y-5">{[1,2,3,4,5].map((round) => {
+            const items = subset.filter((m) => m.round === round);
             if (!items.length) return null;
             return <div key={round}><h3 className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">{rounds[round-1]}</h3><div className="grid gap-2 sm:grid-cols-2">{items.map((match) => {
               const matchWagers = wagers.filter(w => w.matchId === match.id);
@@ -69,7 +69,7 @@ export default async function TyrCupPage() {
                 {match.status === "CLOSED" && <p className="mt-2 text-xs text-amber-300">Betting closed · closing odds locked</p>}
               </article>;
             })}</div></div>;
-          })}</div>
+          })}</div>; const openMatches = bracketMatches.filter((m) => m.status === "OPEN"); const closedMatches = bracketMatches.filter((m) => m.status !== "OPEN"); return <div className="space-y-5"><section><div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">Open matches</h3><span className="text-[10px] text-slate-500">{openMatches.length} matches</span></div>{openMatches.length ? renderRounds(openMatches) : <p className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-4 text-center text-xs text-slate-500">No open matches in this bracket.</p>}</section><details className="group rounded-xl border border-white/10 bg-white/[0.02] p-3"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-slate-300"><span>Closed matches</span><span className="flex items-center gap-2 text-xs font-normal text-slate-500">{closedMatches.length} matches <span className="transition group-open:rotate-180">⌄</span></span></summary><div className="mt-4">{closedMatches.length ? renderRounds(closedMatches) : <p className="py-3 text-center text-xs text-slate-500">No closed matches yet.</p>}</div></details></div>; })()}
         </section>)}</div>}
       <footer className="mt-10 border-t border-white/10 pt-5 text-xs leading-5 text-slate-500">Displayed odds are indicative until betting closes. All accepted wagers across currencies in the same match receive the same closing odds. Pool totals and odds use Wise mid-market rates converted to USD. House rake: 9% of the opposing pool. Any transaction fee is deducted from winning amounts before payout. No payments or deposits are processed by this module.</footer>
     </div>
