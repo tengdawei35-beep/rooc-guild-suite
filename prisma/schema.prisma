@@ -266,6 +266,7 @@ model GuildMember {
   ro3EventOptIns Ro3EventOptIn[]
   ro3QueueEntries Ro3ResourceQueueEntry[]
   ro3AllocationResults Ro3AllocationResult[]
+  roocRotationPreferences RoocResourceRotationPreference[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([guildId, discordUserId])
@@ -309,6 +310,7 @@ model Resource {
   allocationResults AllocationResult[]
   resourceResults ResourceResult[]
   rotationStates RotationState[]
+  rotationPreferences RoocResourceRotationPreference[]
   bidSlots BidSlot[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1267,4 +1269,17 @@ model TyrCupSubAdmin {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([active])
+}
+
+model RoocResourceRotationPreference {
+  id String @id @default(cuid())
+  memberId String
+  resourceId String
+  optedIn Boolean @default(true)
+  member GuildMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([memberId, resourceId])
+  @@index([resourceId, optedIn])
 }
