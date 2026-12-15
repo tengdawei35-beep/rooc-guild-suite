@@ -22,6 +22,7 @@ export type AllocationResourceResult = {
   perPlayerLimit: number;
   hardCap: number;
   selectedMembers: { id: string; characterName: string | null }[];
+  rotationMemberIds: string[];
   assignments: AllocationAssignment[];
 };
 export type AllocationPreviewResult = {
@@ -106,6 +107,7 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
             orderBy: { member: { characterName: "asc" } },
           },
           rotationStates: { where: { guildId: input.guildId } },
+          rotationPreferences: { where: { optedIn: false }, select: { memberId: true } },
         },
       },
     },
@@ -119,9 +121,11 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
   const resources: AllocationResourceResult[] = [];
 
   for (const resource of guild.resources) {
+    const optedOutIds = new Set(resource.rotationPreferences.map((preference) => preference.memberId));
+    const resourceRotationMembers = rotationMembers.filter((member) => !optedOutIds.has(member.id));
     const rotationIndex = resource.rotationStates[0]?.rotationIndex ?? 0;
-    const rotatedMembers = getRotatedMembers(rotationMembers, rotationIndex);
-    const selectedMembers = rotatedMembers.slice(0, requestedCount);
+    const rotatedMembers = getRotatedMembers(resourceRotationMembers, rotationIndex);
+    const selectedMembers = rotatedMembers.slice(0, Math.min(input.nonReservedMemberCount, rotatedMembers.length));
 
     const reservationParts = resource.reservations
       .filter((reservation) => reservation.member.active && reservation.member.eligible && eligibleIds.has(reservation.memberId))
@@ -273,6 +277,7 @@ export async function buildAllocation(input: AllocationInput, db: AllocationDb =
       perPlayerLimit: resource.perPlayerLimit,
       hardCap: resource.hardCap,
       selectedMembers: selectedMembers.map((member) => ({ id: member.id, characterName: member.characterName })),
+      rotationMemberIds: resourceRotationMembers.map((member) => member.id),
       assignments,
     });
   }
@@ -333,6 +338,9 @@ export function applyAllocationOverrides(preview: AllocationPreviewResult, overr
       if (item.assignedQuantity < recoveryRequired) throw new Error(`${member.characterName ?? "Member"} must receive at least ${recoveryRequired} recovery units for ${resource.resourceName}.`);
 
       const normalPortion = item.assignedQuantity - recoveryRequired;
+      if (normalPortion > 0 && !resource.rotationMemberIds.includes(item.memberId)) {
+        throw new Error(`${member.characterName ?? "Member"} has opted out of the normal rotation for ${resource.resourceName}.`);
+      }
       if (normalPortion > resource.perPlayerLimit) throw new Error(`${member.characterName ?? "Member"} exceeds the per-player limit for ${resource.resourceName}.`);
 
       const reservedQuantity = assignmentByMember.get(item.memberId)?.reservedQuantity ?? 0;

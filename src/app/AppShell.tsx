@@ -91,6 +91,7 @@ export default function AppShell({
         { label: "Call To Arms", href: "/guild/calls", icon: "⌁" },
         { label: "Guild members", href: "/guild/members", icon: "♧" },
         { label: "Preferred Party", href: "/guild/preferred-party", icon: "♙" },
+        ...(hasResourceSuite ? [{ label: "Bidding rotation", href: "/guild/resources/rotation", icon: "⇄" }] : []),
         ...(ownMemberId ? [{ label: "My profile", href: `/guild/members/${ownMemberId}`, icon: "◎" }] : []),
       ],
     },
@@ -132,6 +133,7 @@ export default function AppShell({
       items: hasResourceSuite && roleCan("allocation.view")
         ? [
             { label: "Resource overview", href: "/guild/resources", icon: "◇" },
+            { label: "Rotation preferences", href: "/guild/resources/rotation/overview", icon: "⇄" },
             { label: "Opt-ins", href: "/guild/resources/opt-ins", icon: "☑" },
             { label: "Reservations", href: "/guild/reservations", icon: "▣" },
             { label: "Allocation", href: "/allocation", icon: "⇄" },
