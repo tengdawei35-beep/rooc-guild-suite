@@ -109,7 +109,7 @@ export default async function Home() {
           </div>
           {upcomingEvents.length ? <div className="hmdl-upcoming-list">
             {upcomingEvents.map((event) => {
-              const status = event.attendance[0]?.status ?? null;
+              const status = event.attendance?.[0]?.status ?? null;
               return <Link href={`/events/${event.id}`} key={event.id} className="hmdl-upcoming-event">
                 <div className="hmdl-event-date"><strong>{new Intl.DateTimeFormat("en", { day: "2-digit", timeZone: event.scheduleTimeZone || "Asia/Bangkok" }).format(event.date)}</strong><span>{new Intl.DateTimeFormat("en", { month: "short", timeZone: event.scheduleTimeZone || "Asia/Bangkok" }).format(event.date)}</span></div>
                 <div className="hmdl-event-copy"><strong>{formatEventType(event.type, event.eventTypeName)}</strong><span>{new Intl.DateTimeFormat("en", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: event.scheduleTimeZone || "Asia/Bangkok" }).format(event.date)} · {event.scheduleTimeZone || "Guild time"}</span></div>
