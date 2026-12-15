@@ -66,15 +66,14 @@ export async function POST(request: Request) {
 
       const rotationBefore: Record<string, number> = {};
       const rotationAfter: Record<string, number> = {};
-      const eligibleIds = preview.eligibleMembers.map((member) => member.id);
-
       for (const resource of guild.resources) {
+        const resourceResult = preview.resources.find((result) => result.resourceId === resource.id);
+        const rotationIds = resourceResult?.rotationMemberIds ?? [];
         const currentIndexRaw = resource.rotationStates[0]?.rotationIndex ?? 0;
-        const count = eligibleIds.length;
+        const count = rotationIds.length;
         const currentIndex = count > 0 ? ((currentIndexRaw % count) + count) % count : 0;
         rotationBefore[resource.id] = currentIndex;
 
-        const resourceResult = preview.resources.find((result) => result.resourceId === resource.id);
         const normalEligibleIds = new Set(
           resourceResult?.assignments
             .filter((assignment) => assignment.normalQuantity > 0)
@@ -83,14 +82,14 @@ export async function POST(request: Request) {
 
         let nextIndex = currentIndex;
         if (count > 0 && normalEligibleIds.size > 0) {
-          const rotated = [...eligibleIds.slice(currentIndex), ...eligibleIds.slice(0, currentIndex)];
+          const rotated = [...rotationIds.slice(currentIndex), ...rotationIds.slice(0, currentIndex)];
           let lastSuccessfulPosition = -1;
           for (let position = 0; position < rotated.length; position++) {
             if (normalEligibleIds.has(rotated[position])) lastSuccessfulPosition = position;
           }
           if (lastSuccessfulPosition >= 0) {
             const nextPosition = (lastSuccessfulPosition + 1) % rotated.length;
-            nextIndex = eligibleIds.indexOf(rotated[nextPosition]);
+            nextIndex = rotationIds.indexOf(rotated[nextPosition]);
           }
         }
         rotationAfter[resource.id] = nextIndex;
