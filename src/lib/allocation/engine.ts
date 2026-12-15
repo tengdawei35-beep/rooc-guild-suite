@@ -338,6 +338,9 @@ export function applyAllocationOverrides(preview: AllocationPreviewResult, overr
       if (item.assignedQuantity < recoveryRequired) throw new Error(`${member.characterName ?? "Member"} must receive at least ${recoveryRequired} recovery units for ${resource.resourceName}.`);
 
       const normalPortion = item.assignedQuantity - recoveryRequired;
+      if (normalPortion > 0 && !resource.rotationMemberIds.includes(item.memberId)) {
+        throw new Error(`${member.characterName ?? "Member"} has opted out of the normal rotation for ${resource.resourceName}.`);
+      }
       if (normalPortion > resource.perPlayerLimit) throw new Error(`${member.characterName ?? "Member"} exceeds the per-player limit for ${resource.resourceName}.`);
 
       const reservedQuantity = assignmentByMember.get(item.memberId)?.reservedQuantity ?? 0;
