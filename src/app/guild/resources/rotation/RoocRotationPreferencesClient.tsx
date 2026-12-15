@@ -28,7 +28,7 @@ export default function RoocRotationPreferencesClient() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   async function setPreference(resourceId: string, optedIn: boolean) {
     if (!payload) return;
