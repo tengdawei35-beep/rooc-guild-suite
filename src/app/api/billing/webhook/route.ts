@@ -31,7 +31,7 @@ async function syncSubscription(tx: Parameters<Parameters<typeof prisma.$transac
     await tx.guildSubscription.updateMany({
       where: {
         guildId: existing.guildId,
-        provider: "complimentary",
+        provider: { in: ["complimentary", "hmdl-free"] },
         status: { in: ["ACTIVE", "TRIALING"] },
         id: { not: existing.id },
       },
@@ -42,7 +42,7 @@ async function syncSubscription(tx: Parameters<Parameters<typeof prisma.$transac
     const activeComplimentary = await tx.guildSubscription.findFirst({
       where: {
         guildId: existing.guildId,
-        provider: "complimentary",
+        provider: { in: ["complimentary", "hmdl-free"] },
         status: { in: ["ACTIVE", "TRIALING"] },
         OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: new Date() } }],
       },
