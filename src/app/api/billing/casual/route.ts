@@ -73,7 +73,7 @@ export async function POST(request: Request) {
 
       let targetGuildId: string;
       if (guildId) {
-        guild = await tx.guild.findUnique({
+        const guild = await tx.guild.findUnique({
           where: { id: guildId },
           include: {
             subscriptions: {
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
         if (await tx.guild.findUnique({ where: { discordGuildId }, select: { id: true } })) {
           return { error: "DISCORD_GUILD_ALREADY_REGISTERED", status: 409 } as const;
         }
-        guild = await tx.guild.create({
+        const guild = await tx.guild.create({
           data: {
             name: guildName!,
             discordGuildId: discordGuildId!,
