@@ -38,18 +38,18 @@ export async function syncGuildEntitlements(
   return prisma.$transaction(async (tx) => {
     const modules = Object.values(SaaSModule);
 
-    for (const module of modules) {
+    for (const entitlementModule of modules) {
       await tx.guildModuleEntitlement.upsert({
         where: {
-          guildId_module: { guildId, module },
+          guildId_module: { guildId, module: entitlementModule },
         },
         create: {
           guildId,
           module,
-          enabled: enabledModules.has(module),
+          enabled: enabledModules.has(entitlementModule),
         },
         update: {
-          enabled: enabledModules.has(module),
+          enabled: enabledModules.has(entitlementModule),
         },
       });
     }
@@ -81,7 +81,7 @@ export async function activateGuildSubscription(
       subscription.plan.modules.map((item) => item.module),
     );
 
-    for (const module of Object.values(SaaSModule)) {
+    for (const entitlementModule of Object.values(SaaSModule)) {
       await tx.guildModuleEntitlement.upsert({
         where: {
           guildId_module: {
@@ -92,10 +92,10 @@ export async function activateGuildSubscription(
         create: {
           guildId: subscription.guildId,
           module,
-          enabled: enabledModules.has(module),
+          enabled: enabledModules.has(entitlementModule),
         },
         update: {
-          enabled: enabledModules.has(module),
+          enabled: enabledModules.has(entitlementModule),
         },
       });
     }
