@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 const ACTIVE_STATUSES = ["ACTIVE", "TRIALING"] as const;
 
 /**
- * The simulator is independently purchasable by a user or as a guild add-on.
+ * The simulator is available through a personal purchase, an explicit admin grant,\n * an existing guild add-on, or the Total plan entitlement.
  * Guild access is inherited by every authenticated guild member; personal
  * access follows the user's own subscription regardless of current guild.
  */
@@ -46,13 +46,14 @@ export async function hasCombatSimulatorAccess(userId: string, guildId?: string 
             guildId,
             status: { in: [...ACTIVE_STATUSES] },
             OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }],
+            plan: { modules: { some: { module: "COMBAT_SIMULATOR" } } },
           },
           select: { id: true },
         })
       : Promise.resolve(null),
   ]);
 
-  return Boolean(personal || adminGuildGrant || (guild && guildPlan));
+  return Boolean(personal || adminGuildGrant || guild || guildPlan);
 }
 
 export async function requireCombatSimulatorAccess(userId: string, guildId?: string | null) {
