@@ -11,6 +11,7 @@ export async function getGuildSubscription(guildId: string) {
     where: {
       guildId,
       status: { in: ACTIVE_SUBSCRIPTION_STATUSES },
+      OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: new Date() } }],
     },
     include: {
       plan: { include: { modules: true } },
@@ -107,11 +108,15 @@ export async function hasActiveGuildModule(
   guildId: string,
   module: SaaSModule,
 ) {
-  const entitlement = await prisma.guildModuleEntitlement.findUnique({
+  if (module === "CORE") return true;
+  const subscription = await prisma.guildSubscription.findFirst({
     where: {
-      guildId_module: { guildId, module },
+      guildId,
+      status: { in: ACTIVE_SUBSCRIPTION_STATUSES },
+      OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: new Date() } }],
+      plan: { modules: { some: { module } } },
     },
+    select: { id: true },
   });
-
-  return entitlement?.enabled === true;
+  return subscription !== null;
 }
