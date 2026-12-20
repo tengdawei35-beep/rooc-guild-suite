@@ -6,6 +6,10 @@ test("allows paid checkout when the only active subscription is complimentary", 
   assert.equal(canStartPaidGuildCheckout([{ provider: "complimentary" }]), true);
 });
 
+test("allows paid checkout when the active subscription is the HMDL-managed free plan", () => {
+  assert.equal(canStartPaidGuildCheckout([{ provider: "hmdl-free" }]), true);
+});
+
 test("allows paid checkout when there is no active subscription", () => {
   assert.equal(canStartPaidGuildCheckout([]), true);
 });
