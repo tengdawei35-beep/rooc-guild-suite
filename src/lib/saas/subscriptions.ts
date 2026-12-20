@@ -45,7 +45,7 @@ export async function syncGuildEntitlements(
         },
         create: {
           guildId,
-          module,
+          module: entitlementModule,
           enabled: enabledModules.has(entitlementModule),
         },
         update: {
@@ -86,12 +86,12 @@ export async function activateGuildSubscription(
         where: {
           guildId_module: {
             guildId: subscription.guildId,
-            module,
+            module: entitlementModule,
           },
         },
         create: {
           guildId: subscription.guildId,
-          module,
+          module: entitlementModule,
           enabled: enabledModules.has(entitlementModule),
         },
         update: {
