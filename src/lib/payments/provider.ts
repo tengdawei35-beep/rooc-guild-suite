@@ -28,5 +28,6 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<CheckoutSession>;
   getSubscription(subscriptionId: string): Promise<unknown>;
   createCustomerPortal(customerId: string, returnUrl: string): Promise<{ url: string }>;
+  updateSubscriptionCancellation(subscriptionId: string, cancelAtPeriodEnd: boolean): Promise<{ cancelAtPeriodEnd: boolean }>;
   verifyWebhook(payload: string, signature: string): Promise<unknown>;
 }
