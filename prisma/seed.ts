@@ -18,7 +18,7 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 const stripe = new Stripe(stripeSecretKey);
 
-async function upsertPlan(name: string, priceId: string, description: string, modules: ("CORE" | "RESOURCE_SUITE")[]) {
+async function upsertPlan(name: string, priceId: string, description: string, modules: ("CORE" | "RESOURCE_SUITE" | "ADVANCED_ANALYTICS" | "BUILD_QUALITY_ANALYSIS" | "COMBAT_SIMULATOR")[]) {
   const price = await stripe.prices.retrieve(priceId);
   if (!price.active || !price.recurring) throw new Error(`${name} Stripe price must be active and recurring.`);
   const interval = price.recurring.interval === "year" ? "YEAR" : "MONTH";
@@ -33,8 +33,8 @@ async function upsertPlan(name: string, priceId: string, description: string, mo
 }
 
 try {
-  const basic = await upsertPlan("Basic", basicPriceId, "Basic Guild Suite subscription", ["CORE"]);
-  const total = await upsertPlan("Total", totalPriceId, "Total Guild Suite subscription", ["CORE", "RESOURCE_SUITE"]);
+  const basic = await upsertPlan("Basic", basicPriceId, "Guild operations with resources, bidding and allocation", ["CORE", "RESOURCE_SUITE"]);
+  const total = await upsertPlan("Total", totalPriceId, "Complete guild operations, competitive analytics, build quality and combat simulation", ["CORE", "RESOURCE_SUITE", "ADVANCED_ANALYTICS", "BUILD_QUALITY_ANALYSIS", "COMBAT_SIMULATOR"]);
   console.log(`Seeded plans: ${basic.name} (${basic.id}), ${total.name} (${total.id})`);
 } finally {
   await prisma.$disconnect();
