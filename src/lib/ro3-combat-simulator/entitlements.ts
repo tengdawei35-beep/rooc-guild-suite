@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 const ACTIVE_STATUSES = ["ACTIVE", "TRIALING"] as const;
 
 /**
- * The simulator is available through a personal purchase, an explicit admin grant,\n * an existing guild add-on, or the Total plan entitlement.
+ * The simulator is available through a personal purchase, an explicit admin grant,
+ * an existing guild add-on, or the Total plan entitlement.
  * Guild access is inherited by every authenticated guild member; personal
  * access follows the user's own subscription regardless of current guild.
  */
