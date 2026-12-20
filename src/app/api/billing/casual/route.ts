@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         return { error: "CASUAL_GUILD_LIMIT_REACHED", status: 409 } as const;
       }
 
-      let guild;
+      let targetGuildId: string;
       if (guildId) {
         guild = await tx.guild.findUnique({
           where: { id: guildId },
@@ -95,6 +95,7 @@ export async function POST(request: Request) {
           }
           return { error: "GUILD_ALREADY_SUBSCRIBED", status: 409 } as const;
         }
+        targetGuildId = guild.id;
       } else {
         if (await tx.guild.findUnique({ where: { discordGuildId }, select: { id: true } })) {
           return { error: "DISCORD_GUILD_ALREADY_REGISTERED", status: 409 } as const;
@@ -110,11 +111,12 @@ export async function POST(request: Request) {
         await tx.guildMembership.create({
           data: { guildId: guild.id, userId: user.id, role: "ADMIN" },
         });
+        targetGuildId = guild.id;
       }
 
       await tx.guildSubscription.create({
         data: {
-          guildId: guild.id,
+          guildId: targetGuildId,
           planId: plan.id,
           status: "ACTIVE",
           provider: "hmdl-free",
@@ -123,16 +125,16 @@ export async function POST(request: Request) {
         },
       });
 
-      await tx.guildModuleEntitlement.deleteMany({ where: { guildId: guild.id } });
+      await tx.guildModuleEntitlement.deleteMany({ where: { guildId: targetGuildId } });
       await tx.guildModuleEntitlement.createMany({
         data: plan.modules.map((module) => ({
-          guildId: guild.id,
+          guildId: targetGuildId,
           module: module.module,
           enabled: true,
         })),
       });
 
-      return { guildId: guild.id, alreadyActive: false } as const;
+      return { guildId: targetGuildId, alreadyActive: false } as const;
     });
 
     if ("error" in result) {
