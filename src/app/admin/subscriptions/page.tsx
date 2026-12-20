@@ -53,7 +53,7 @@ export default async function AdminSubscriptionsPage() {
     item.status === "PAST_DUE"
   ).length;
   const complimentaryCount = subscriptions.filter((item) =>
-    item.provider === "complimentary"
+    item.provider === "complimentary" || item.provider === "hmdl-free"
   ).length;
 
   return (
