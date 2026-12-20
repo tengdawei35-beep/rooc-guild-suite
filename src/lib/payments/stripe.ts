@@ -22,6 +22,10 @@ function getAffiliateDiscount(request: CheckoutRequest): Stripe.Checkout.Session
 
 export class StripePaymentProvider implements PaymentProvider {
   async getSubscription(subscriptionId: string): Promise<Stripe.Subscription> { return getStripe().subscriptions.retrieve(subscriptionId); }
+  async updateSubscriptionCancellation(subscriptionId: string, cancelAtPeriodEnd: boolean): Promise<{ cancelAtPeriodEnd: boolean }> {
+    const subscription = await getStripe().subscriptions.update(subscriptionId, { cancel_at_period_end: cancelAtPeriodEnd });
+    return { cancelAtPeriodEnd: subscription.cancel_at_period_end };
+  }
   async createCustomerPortal(customerId: string, returnUrl: string): Promise<{ url: string }> {
     const session = await getStripe().billingPortal.sessions.create({ customer: customerId, return_url: returnUrl });
     return { url: session.url };
