@@ -88,7 +88,7 @@ export default async function PricingPage() {
             Plans are being prepared. Join the HMDL Discord for updates.
           </section>
         ) : (
-          <section className="mx-auto mt-12 grid max-w-5xl gap-5 md:grid-cols-2">
+          <section className="mx-auto mt-12 grid max-w-7xl gap-5 md:grid-cols-3">
             {planPrices.map(({ plan, prices }) => {
               const total = plan.name.toLowerCase().includes("total");
               const monthlyPrice = prices.monthly;
