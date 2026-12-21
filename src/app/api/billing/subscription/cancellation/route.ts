@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import Stripe from "stripe";
 import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { prisma } from "@/lib/prisma";
 import { stripePaymentProvider } from "@/lib/payments/stripe";
@@ -36,6 +37,14 @@ export async function POST(request: Request) {
     });
     if (!subscription?.providerSubscriptionId) {
       return NextResponse.json({ error: "ACTIVE_STRIPE_SUBSCRIPTION_NOT_FOUND" }, { status: 404 });
+    }
+
+    const stripeSubscription = await stripePaymentProvider.getSubscription(subscription.providerSubscriptionId) as Stripe.Subscription;
+    const hasSchedule = typeof stripeSubscription.schedule === "string"
+      ? Boolean(stripeSubscription.schedule)
+      : Boolean(stripeSubscription.schedule?.id);
+    if (hasSchedule) {
+      return NextResponse.json({ error: "REVERSE_PENDING_PLAN_CHANGE_BEFORE_CANCELLATION" }, { status: 409 });
     }
 
     const result = await stripePaymentProvider.updateSubscriptionCancellation(

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HMDL_MARK } from "@/lib/hmdl-brand";
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
+import { getStripePriceId, type BillingTerm } from "@/lib/billing/stripe-prices";
 
 const DISCORD_URL = "https://discord.gg/NrT2RKnh8M";
 
@@ -11,10 +12,10 @@ const moduleLabels: Record<string, string> = {
 };
 
 const TERMS = [
-  { id: "monthly", label: "1 month", months: 1, days: 30, discount: 0, env: "MONTHLY" },
-  { id: "quarterly", label: "3 months", months: 3, days: 90, discount: 10, env: "3_MONTH" },
-  { id: "semiannual", label: "6 months", months: 6, days: 180, discount: 15, env: "6_MONTH" },
-  { id: "annual", label: "1 year", months: 12, days: 365, discount: 25, env: "YEARLY" },
+  { id: "monthly", label: "1 month", months: 1, days: 30 },
+  { id: "quarterly", label: "3 months", months: 3, days: 90 },
+  { id: "semiannual", label: "6 months", months: 6, days: 180 },
+  { id: "annual", label: "1 year", months: 12, days: 365 },
 ] as const;
 
 function getStripe() {
@@ -22,27 +23,15 @@ function getStripe() {
   return secretKey ? new Stripe(secretKey) : null;
 }
 
-function getPriceId(planName: string, term: (typeof TERMS)[number]) {
-  const normalized = planName.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
-  const candidates = [
-    process.env[`STRIPE_PRICE_${normalized}_${term.env}`],
-    process.env[`${normalized}_PRICE_${term.env}`],
-    process.env[`${normalized}_${term.env}_PRICE_ID`],
-    term.id === "monthly" ? process.env[`STRIPE_PRICE_${normalized}`] : undefined,
-    term.id === "monthly" ? process.env[`${normalized}_PRICE_ID`] : undefined,
-  ];
-  return candidates.find(Boolean);
-}
-
 async function getDisplayPrices(planName: string, fallbackCents: number) {
   const stripe = getStripe();
   if (!stripe) {
-    return Object.fromEntries(TERMS.map((term) => [term.id, Math.round(fallbackCents * term.months * (1 - term.discount / 100))]));
+    return Object.fromEntries(TERMS.map((term) => [term.id, Math.round(fallbackCents * term.months)]));
   }
 
   const entries = await Promise.all(
     TERMS.map(async (term) => {
-      const priceId = getPriceId(planName, term);
+      const priceId = getStripePriceId(planName, term.id as BillingTerm);
       if (!priceId) return [term.id, null] as const;
       try {
         const price = await stripe.prices.retrieve(priceId);
@@ -58,7 +47,7 @@ async function getDisplayPrices(planName: string, fallbackCents: number) {
   return Object.fromEntries(
     entries.map(([id, cents]) => {
       const term = TERMS.find((item) => item.id === id)!;
-      return [id, cents ?? Math.round(monthly * term.months * (1 - term.discount / 100))];
+      return [id, cents ?? Math.round(monthly * term.months)];
     }),
   );
 }
@@ -121,12 +110,11 @@ export default async function PricingPage() {
 
                   <div className="mt-6 border-t border-zinc-800 pt-5">
                     <p className="text-sm font-semibold text-zinc-200">Choose your billing term</p>
-                    <p className="mt-1 text-xs text-zinc-500">Longer commitments save more.</p>
+                    <p className="mt-1 text-xs text-zinc-500">Choose the billing period that works for your guild.</p>
 
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       {TERMS.map((term) => {
                         const price = prices[term.id];
-                        const original = monthlyPrice * term.months;
                         const daily = price / term.days;
                         const monthlyEquivalent = price / term.months;
 
@@ -135,18 +123,8 @@ export default async function PricingPage() {
                             <div className="flex items-start justify-between gap-3">
                               <div>
                                 <p className="font-semibold text-white">{term.label}</p>
-                                {term.discount > 0 ? (
-                                  <span className="mt-1 inline-flex rounded-full border border-zinc-700 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
-                                    Save {term.discount}%
-                                  </span>
-                                ) : (
-                                  <span className="mt-1 text-[11px] text-zinc-500">Standard price</span>
-                                )}
                               </div>
                               <div className="text-right">
-                                {term.discount > 0 && (
-                                  <p className="text-xs text-zinc-600 line-through">{formatPrice(original, plan.currency)}</p>
-                                )}
                                 <p className="text-lg font-bold">{formatPrice(price, plan.currency)}</p>
                               </div>
                             </div>
@@ -178,7 +156,7 @@ export default async function PricingPage() {
           </section>
         )}
 
-        <p className="mt-10 text-center text-xs text-zinc-600">Monthly subscriptions are 50% off for the first month during the launch offer. Longer subscriptions receive the advertised commitment discount. Secure checkout is handled after Discord login.</p>
+        <p className="mt-10 text-center text-xs text-zinc-600">Secure checkout is handled after Discord login.</p>
       </div>
     </main>
   );

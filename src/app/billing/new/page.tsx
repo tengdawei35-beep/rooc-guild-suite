@@ -4,26 +4,14 @@ import Stripe from "stripe";
 import { getCurrentPlatformUser } from "@/lib/auth/platform";
 import { prisma } from "@/lib/prisma";
 import BillingPlansClient from "./BillingPlansClient";
+import { getStripePriceId, type BillingTerm } from "@/lib/billing/stripe-prices";
+const BILLING_TERMS: { id: BillingTerm }[] = [
+  { id: "monthly" },
+  { id: "quarterly" },
+  { id: "semiannual" },
+  { id: "annual" },
+];
 
-const BILLING_TERMS = [
-  { id: "monthly", env: "MONTHLY" },
-  { id: "quarterly", env: "3_MONTH" },
-  { id: "semiannual", env: "6_MONTH" },
-  { id: "annual", env: "YEARLY" },
-] as const;
-type BillingTerm = typeof BILLING_TERMS[number]["id"];
-
-function getConfiguredPriceId(planName: string, term: BillingTerm) {
-  const normalized = planName.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
-  const env = BILLING_TERMS.find((item) => item.id === term)!.env;
-  return [
-    process.env[`STRIPE_PRICE_${normalized}_${env}`],
-    process.env[`${normalized}_PRICE_${env}`],
-    process.env[`${normalized}_${env}_PRICE_ID`],
-    term === "monthly" ? process.env[`${normalized}_PRICE_ID`] : undefined,
-    term === "monthly" ? process.env[`STRIPE_PRICE_${normalized}`] : undefined,
-  ].find(Boolean);
-}
 
 export default async function NewGuildBillingPage() {
   const user = await getCurrentPlatformUser();
@@ -39,7 +27,7 @@ export default async function NewGuildBillingPage() {
   const displayPlans = await Promise.all(plans.map(async (plan) => {
     const prices: Record<BillingTerm, { priceCents: number; currency: string } | null> = { monthly: null, quarterly: null, semiannual: null, annual: null };
     for (const term of BILLING_TERMS) {
-      const priceId = getConfiguredPriceId(plan.name, term.id);
+      const priceId = getStripePriceId(plan.name, term.id);
       if (stripe && priceId) {
         try {
           const price = await stripe.prices.retrieve(priceId);
@@ -57,6 +45,7 @@ export default async function NewGuildBillingPage() {
         prices[term.id] = { priceCents: Math.round(prices.monthly!.priceCents * months * (1 - discount / 100)), currency: prices.monthly!.currency };
       }
     }
+    if (plan.name.toLowerCase() === "casual") prices.monthly = { priceCents: 0, currency: "usd" };
     return { id: plan.id, name: plan.name, description: plan.description, priceCents: prices.monthly!.priceCents, currency: prices.monthly!.currency, prices, billingInterval: plan.billingInterval, modules: plan.modules.map((module) => module.module) };
   }));
 

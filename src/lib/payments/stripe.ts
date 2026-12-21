@@ -7,19 +7,6 @@ function getStripe() {
   return new Stripe(secretKey);
 }
 
-function getLaunchDiscount(): Stripe.Checkout.SessionCreateParams.Discount | null {
-  const promotionCode = process.env.STRIPE_LAUNCH_PROMOTION_CODE_ID;
-  if (promotionCode) return { promotion_code: promotionCode };
-  const coupon = process.env.STRIPE_LAUNCH_COUPON_ID ?? process.env.STRIPE_COUPON_ID;
-  return coupon ? { coupon } : null;
-}
-
-function getAffiliateDiscount(request: CheckoutRequest): Stripe.Checkout.SessionCreateParams.Discount | null {
-  const coupon = process.env.STRIPE_AFFILIATE_COUPON_ID;
-  if (!request.affiliate || !coupon) return null;
-  return { coupon };
-}
-
 export class StripePaymentProvider implements PaymentProvider {
   async getSubscription(subscriptionId: string): Promise<Stripe.Subscription> { return getStripe().subscriptions.retrieve(subscriptionId); }
   async updateSubscriptionCancellation(subscriptionId: string, cancelAtPeriodEnd: boolean): Promise<{ cancelAtPeriodEnd: boolean }> {
@@ -35,17 +22,9 @@ export class StripePaymentProvider implements PaymentProvider {
     const metadata: Record<string, string> = { planId: request.planId, discordUserId: request.customer.discordUserId, billingTerm: request.billingTerm ?? "monthly" };
     if (request.guildId) metadata.guildId = request.guildId;
     if (request.onboarding) { metadata.guildName = request.onboarding.guildName; metadata.discordGuildId = request.onboarding.discordGuildId; metadata.gameType = request.onboarding.gameType; }
-    if (request.affiliate) { metadata.affiliateId = request.affiliate.id; metadata.affiliateCode = request.affiliate.code; metadata.affiliateDiscountPercent = String(request.affiliate.discountPercent); }
-
-    const affiliateDiscount = getAffiliateDiscount(request);
-    const launchDiscount = request.billingTerm === "monthly" && request.applyLaunchDiscount !== false ? getLaunchDiscount() : null;
-    const discounts = affiliateDiscount ?? launchDiscount;
-    if (request.billingTerm === "monthly" && request.applyLaunchDiscount !== false && !affiliateDiscount && !discounts) throw new Error("STRIPE_LAUNCH_COUPON_ID or STRIPE_LAUNCH_PROMOTION_CODE_ID is not configured.");
-
     const session = await stripe.checkout.sessions.create({
       mode: "subscription", line_items: [{ price: request.stripePriceId, quantity: 1 }], success_url: request.successUrl, cancel_url: request.cancelUrl,
       client_reference_id: request.guildId ?? request.customer.discordUserId, metadata, subscription_data: { metadata },
-      ...(discounts ? { discounts: [discounts] } : {}),
     });
     if (!session.url) throw new Error("Stripe did not return a checkout URL.");
     return { id: session.id, url: session.url };

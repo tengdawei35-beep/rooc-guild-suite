@@ -5,6 +5,7 @@ import { stripePaymentProvider } from "@/lib/payments/stripe";
 import { syncGuildSubscriptionDiscordRoles } from "@/lib/discord/subscription-roles";
 import { readBoundedRequestText, RequestBodyTooLargeError } from "@/lib/security/multipart";
 import { canStartPaidGuildCheckout, shouldSupersedeComplimentaryAccess } from "@/lib/billing/complimentary-conversion";
+import { getPlanNameForStripePriceId } from "@/lib/billing/stripe-prices";
 export const runtime = "nodejs";
 const MAX_STRIPE_WEBHOOK_BODY_BYTES = 1024 * 1024;
 function subscriptionStatus(status: Stripe.Subscription.Status) { switch (status) { case "active": return "ACTIVE" as const; case "trialing": return "TRIALING" as const; case "past_due": case "unpaid": return "PAST_DUE" as const; case "canceled": return "CANCELED" as const; default: return "INCOMPLETE" as const; } }
@@ -15,10 +16,19 @@ async function syncSubscription(tx: Parameters<Parameters<typeof prisma.$transac
   const status = subscriptionStatus(subscription.status);
   const entitled = subscriptionIsEntitled(subscription.status);
   const item = subscription.items.data[0];
+  let effectivePlan = existing.plan;
+  const stripePriceId = item?.price.id;
+  const mappedPlanName = stripePriceId ? getPlanNameForStripePriceId(stripePriceId) : null;
+  if (mappedPlanName && mappedPlanName.toLowerCase() !== existing.plan.name.toLowerCase()) {
+    const mappedPlan = await tx.plan.findFirst({ where: { name: { equals: mappedPlanName, mode: "insensitive" }, active: true }, include: { modules: true } });
+    if (mappedPlan) effectivePlan = mappedPlan;
+    else console.error("[STRIPE WEBHOOK] No active HMDL plan found for Stripe price", stripePriceId, mappedPlanName);
+  }
   await tx.guildSubscription.update({
     where: { id: existing.id },
     data: {
       status,
+      ...(effectivePlan.id !== existing.planId ? { planId: effectivePlan.id } : {}),
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
       currentPeriodStart: item?.current_period_start ? new Date(item.current_period_start * 1000) : existing.currentPeriodStart,
       currentPeriodEnd: item?.current_period_end ? new Date(item.current_period_end * 1000) : existing.currentPeriodEnd,
@@ -52,7 +62,7 @@ async function syncSubscription(tx: Parameters<Parameters<typeof prisma.$transac
   }
 
   await tx.guildModuleEntitlement.updateMany({ where: { guildId: existing.guildId }, data: { enabled: false } });
-  for (const entitlementModule of existing.plan.modules) {
+  for (const entitlementModule of effectivePlan.modules) {
     await tx.guildModuleEntitlement.upsert({
       where: { guildId_module: { guildId: existing.guildId, module: entitlementModule.module } },
       create: { guildId: existing.guildId, module: entitlementModule.module, enabled: entitled },
