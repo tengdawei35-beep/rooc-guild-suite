@@ -38,7 +38,7 @@ async function getDisplayPrices(planName: string) {
       const priceId = getStripePriceId(planName, term.id as BillingTerm);
       if (!priceId) return [term.id, null] as const;
       try {
-        const price = await stripe.prices.retrieve(priceId);
+        const price = await stripe.prices.retrieve(priceId, { expand: ["currency_options"] });
         const preferredCurrency = price.currency_options?.myr;
         return [term.id, { amount: preferredCurrency?.unit_amount ?? price.unit_amount, currency: preferredCurrency ? "myr" : price.currency }] as const;
       } catch (error) {
