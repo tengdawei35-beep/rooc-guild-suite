@@ -24,6 +24,10 @@ function getStripe() {
 }
 
 async function getDisplayPrices(planName: string, fallbackCents: number) {
+  if (planName.trim().toLowerCase() === "casual") {
+    return { currency: "myr", prices: Object.fromEntries(TERMS.map((term) => [term.id, 0])) };
+  }
+
   const stripe = getStripe();
   if (!stripe) {
     return { currency: null as string | null, prices: Object.fromEntries(TERMS.map((term) => [term.id, null as number | null])) };
@@ -92,7 +96,7 @@ export default async function PricingPage() {
             Plans are being prepared. Join the HMDL Discord for updates.
           </section>
         ) : (
-          <section className="mx-auto mt-12 grid max-w-5xl gap-5 md:grid-cols-2">
+          <section className="mx-auto mt-12 grid max-w-7xl gap-5 md:grid-cols-3">
             {planPrices.map(({ plan, pricing }) => {
               const prices = pricing.prices;
               const displayCurrency = pricing.currency ?? plan.currency;
