@@ -11,6 +11,7 @@ export async function getGuildSubscription(guildId: string) {
     where: {
       guildId,
       status: { in: ACTIVE_SUBSCRIPTION_STATUSES },
+      OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: new Date() } }],
     },
     include: {
       plan: { include: { modules: true } },
@@ -37,18 +38,18 @@ export async function syncGuildEntitlements(
   return prisma.$transaction(async (tx) => {
     const modules = Object.values(SaaSModule);
 
-    for (const module of modules) {
+    for (const entitlementModule of modules) {
       await tx.guildModuleEntitlement.upsert({
         where: {
-          guildId_module: { guildId, module },
+          guildId_module: { guildId, module: entitlementModule },
         },
         create: {
           guildId,
-          module,
-          enabled: enabledModules.has(module),
+          module: entitlementModule,
+          enabled: enabledModules.has(entitlementModule),
         },
         update: {
-          enabled: enabledModules.has(module),
+          enabled: enabledModules.has(entitlementModule),
         },
       });
     }
@@ -80,21 +81,21 @@ export async function activateGuildSubscription(
       subscription.plan.modules.map((item) => item.module),
     );
 
-    for (const module of Object.values(SaaSModule)) {
+    for (const entitlementModule of Object.values(SaaSModule)) {
       await tx.guildModuleEntitlement.upsert({
         where: {
           guildId_module: {
             guildId: subscription.guildId,
-            module,
+            module: entitlementModule,
           },
         },
         create: {
           guildId: subscription.guildId,
-          module,
-          enabled: enabledModules.has(module),
+          module: entitlementModule,
+          enabled: enabledModules.has(entitlementModule),
         },
         update: {
-          enabled: enabledModules.has(module),
+          enabled: enabledModules.has(entitlementModule),
         },
       });
     }
@@ -107,11 +108,15 @@ export async function hasActiveGuildModule(
   guildId: string,
   module: SaaSModule,
 ) {
-  const entitlement = await prisma.guildModuleEntitlement.findUnique({
+  if (module === "CORE") return true;
+  const subscription = await prisma.guildSubscription.findFirst({
     where: {
-      guildId_module: { guildId, module },
+      guildId,
+      status: { in: ACTIVE_SUBSCRIPTION_STATUSES },
+      OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: new Date() } }],
+      plan: { modules: { some: { module } } },
     },
+    select: { id: true },
   });
-
-  return entitlement?.enabled === true;
+  return subscription !== null;
 }

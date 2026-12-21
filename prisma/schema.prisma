@@ -111,6 +111,8 @@ enum RosterGenerationMode {
 enum SaaSModule {
   CORE
   RESOURCE_SUITE
+  ADVANCED_ANALYTICS
+  BUILD_QUALITY_ANALYSIS
   COMBAT_SIMULATOR
 }
 
