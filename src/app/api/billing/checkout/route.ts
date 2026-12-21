@@ -4,35 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { stripePaymentProvider } from "@/lib/payments/stripe";
 import { isGameType } from "@/lib/games";
 import { canStartPaidGuildCheckout } from "@/lib/billing/complimentary-conversion";
+import { getStripePriceId, type BillingTerm } from "@/lib/billing/stripe-prices";
 
-const BILLING_TERMS = { monthly: { env: "MONTHLY", months: 1 }, quarterly: { env: "3_MONTH", months: 3 }, semiannual: { env: "6_MONTH", months: 6 }, annual: { env: "YEARLY", months: 12 } } as const;
-type BillingTerm = keyof typeof BILLING_TERMS;
-function getStripePriceId(planName: string, billingTerm: BillingTerm) {
-  const normalized = planName.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_"); const term = BILLING_TERMS[billingTerm].env;
-  return [process.env[`STRIPE_PRICE_${normalized}_${term}`], process.env[`${normalized}_PRICE_${term}`], process.env[`${normalized}_${term}_PRICE_ID`], billingTerm === "monthly" ? process.env[`STRIPE_PRICE_${normalized}`] : undefined, billingTerm === "monthly" ? process.env[`${normalized}_PRICE_ID`] : undefined].find(Boolean);
-}
 
 export async function POST(request: Request) {
   try {
     const user = await getCurrentPlatformUser(); if (!user) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    const body = await request.json() as { planId?: string; guildId?: string; guildName?: string; discordGuildId?: string; gameType?: unknown; billingTerm?: BillingTerm; referralCode?: string; validateReferralCode?: string };
-
-    if (body.validateReferralCode !== undefined) {
-      const code = body.validateReferralCode.trim().toUpperCase();
-      if (!code) return NextResponse.json({ valid: false }, { status: 400 });
-      const rows = await prisma.$queryRaw<Array<{ name: string; discountPercent: number }>>`
-        SELECT "name", "discountPercent"
-        FROM "Affiliate"
-        WHERE UPPER("code") = ${code} AND "active" = true
-        LIMIT 1
-      `;
-      const affiliate = rows[0];
-      if (!affiliate) return NextResponse.json({ valid: false, error: "INVALID_REFERRAL_CODE" }, { status: 400 });
-      return NextResponse.json({ valid: true, affiliateName: affiliate.name, discountPercent: affiliate.discountPercent });
-    }
+    const body = await request.json() as { planId?: string; guildId?: string; guildName?: string; discordGuildId?: string; gameType?: unknown; billingTerm?: BillingTerm };
 
     const planId = body.planId?.trim(); const guildId = body.guildId?.trim(); const guildName = body.guildName?.trim(); const discordGuildId = body.discordGuildId?.trim();
-    const billingTerm: BillingTerm = body.billingTerm && body.billingTerm in BILLING_TERMS ? body.billingTerm : "monthly";
+    const billingTerm: BillingTerm = body.billingTerm && ["monthly", "quarterly", "semiannual", "annual"].includes(body.billingTerm) ? body.billingTerm : "monthly";
     if (!planId) return NextResponse.json({ error: "PLAN_REQUIRED" }, { status: 400 });
     const plan = await prisma.plan.findFirst({ where: { id: planId, active: true }, include: { modules: true } });
     if (!plan) return NextResponse.json({ error: "INVALID_PLAN" }, { status: 400 });
@@ -53,24 +34,10 @@ export async function POST(request: Request) {
       onboarding = { guildName, discordGuildId, gameType: body.gameType };
     }
 
-    let affiliate: { id: string; code: string; discountPercent: number } | undefined;
-    if (body.referralCode?.trim() && !isCasualPlan) {
-      const code = body.referralCode.trim().toUpperCase();
-      const rows = await prisma.$queryRaw<Array<{ id: string; code: string; discountPercent: number }>>`
-        SELECT "id", "code", "discountPercent"
-        FROM "Affiliate"
-        WHERE UPPER("code") = ${code} AND "active" = true
-        LIMIT 1
-      `;
-      const found = rows[0];
-      if (!found) return NextResponse.json({ error: "INVALID_REFERRAL_CODE" }, { status: 400 });
-      affiliate = found;
-    }
-
     const stripePriceId = getStripePriceId(plan.name, billingTerm);
     if (!stripePriceId) return NextResponse.json({ error: `STRIPE_PRICE_NOT_CONFIGURED_FOR_PLAN_AND_TERM:${plan.name}:${billingTerm}` }, { status: 500 });
     const appUrl = process.env.APP_URL ?? new URL(request.url).origin;
-    const session = await stripePaymentProvider.createCheckout({ ...(guildId ? { guildId } : {}), planId, stripePriceId, billingTerm, applyLaunchDiscount: !isCasualPlan, customer: { discordUserId: user.discordId, username: user.username }, onboarding, affiliate, successUrl: `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`, cancelUrl: `${appUrl}/billing/new?canceled=1` });
-    return NextResponse.json({ checkoutUrl: session.url, sessionId: session.id, affiliateDiscountPercent: affiliate?.discountPercent ?? 0 });
+    const session = await stripePaymentProvider.createCheckout({ ...(guildId ? { guildId } : {}), planId, stripePriceId, billingTerm, customer: { discordUserId: user.discordId, username: user.username }, onboarding, successUrl: `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`, cancelUrl: `${appUrl}/billing/new?canceled=1` });
+    return NextResponse.json({ checkoutUrl: session.url, sessionId: session.id });
   } catch (error) { console.error("[BILLING CHECKOUT]", error); return NextResponse.json({ error: "CHECKOUT_FAILED" }, { status: 500 }); }
 }
