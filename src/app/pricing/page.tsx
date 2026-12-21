@@ -63,6 +63,9 @@ export default async function PricingPage() {
     orderBy: [{ priceCents: "asc" }, { name: "asc" }],
   });
 
+  const planOrder = ["casual", "basic", "total"];
+  plans.sort((a, b) => planOrder.indexOf(a.name.trim().toLowerCase()) - planOrder.indexOf(b.name.trim().toLowerCase()));
+
   const planPrices = await Promise.all(
     plans.map(async (plan) => ({
       plan,
