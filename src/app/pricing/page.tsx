@@ -23,7 +23,7 @@ function getStripe() {
   return secretKey ? new Stripe(secretKey) : null;
 }
 
-async function getDisplayPrices(planName: string, fallbackCents: number) {
+async function getDisplayPrices(planName: string) {
   if (planName.trim().toLowerCase() === "casual") {
     return { currency: "myr", prices: Object.fromEntries(TERMS.map((term) => [term.id, 0])) };
   }
@@ -50,13 +50,9 @@ async function getDisplayPrices(planName: string, fallbackCents: number) {
 
   const resolved = entries.filter(([, value]) => value?.amount != null).map(([, value]) => value!);
   const currency = resolved[0]?.currency ?? null;
-  const monthly = entries.find(([id]) => id === "monthly")?.[1]?.amount ?? (fallbackCents > 0 ? fallbackCents : null);
   return {
     currency,
-    prices: Object.fromEntries(entries.map(([id, value]) => {
-      const term = TERMS.find((item) => item.id === id)!;
-      return [id, value?.amount ?? (monthly != null ? Math.round(monthly * term.months) : null)];
-    })),
+    prices: Object.fromEntries(entries.map(([id, value]) => [id, value?.amount ?? null])),
   };
 }
 
@@ -70,13 +66,13 @@ export default async function PricingPage() {
   const planPrices = await Promise.all(
     plans.map(async (plan) => ({
       plan,
-      pricing: await getDisplayPrices(plan.name, plan.priceCents),
+      pricing: await getDisplayPrices(plan.name),
     })),
   );
 
   return (
     <main className="hmdl-pricing-workspace min-h-screen bg-zinc-950 px-6 py-10 text-white sm:px-10">
-      <div className="hmdl-page mx-auto max-w-6xl">
+      <div className="hmdl-page mx-auto max-w-7xl">
         <header className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 text-2xl font-bold tracking-tight"><img src={HMDL_MARK} alt="" className="h-12 w-12 rounded-lg object-contain" /><span>HMDL</span></Link>
           <div className="flex items-center gap-5 text-sm">
