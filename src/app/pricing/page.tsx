@@ -182,8 +182,7 @@ export default async function PricingPage() {
                             <div key={term.id} className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3">
                               <div className="flex min-h-5 items-center justify-between gap-2">
                                 <p className="text-xs font-medium text-zinc-300">{term.label}</p>
-                                {isAnnual && <span className="text-[10px] font-semibold text-emerald-300">Best value</span>}
-                              </div>
+                                </div>
                               <p className="mt-1.5 text-base font-semibold text-white">
                                 {price == null ? "Unavailable" : formatPrice(price, displayCurrency)}
                               </p>
