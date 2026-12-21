@@ -6,16 +6,34 @@ import { getStripePriceId, type BillingTerm } from "@/lib/billing/stripe-prices"
 
 const DISCORD_URL = "https://discord.gg/NrT2RKnh8M";
 
-const moduleLabels: Record<string, string> = {
-  CORE: "Core guild management",
-  RESOURCE_SUITE: "Resources, bidding & allocation",
+const moduleDetails: Record<string, { label: string; description: string }> = {
+  CORE: {
+    label: "Guild management",
+    description: "Member roster, roles and everyday guild operations.",
+  },
+  RESOURCE_SUITE: {
+    label: "Resource bidding & allocation",
+    description: "Manage resource pools, bidding, rotations and distribution.",
+  },
+  ADVANCED_ANALYTICS: {
+    label: "Advanced analytics",
+    description: "Explore guild and member performance insights.",
+  },
+  BUILD_QUALITY_ANALYSIS: {
+    label: "Build quality insights",
+    description: "Review member builds and compare key character stats.",
+  },
+  COMBAT_SIMULATOR: {
+    label: "Combat simulator",
+    description: "Simulate combat scenarios and compare attacker and defender setups.",
+  },
 };
 
 const TERMS = [
-  { id: "monthly", label: "1 month", months: 1, days: 30 },
+  { id: "monthly", label: "Monthly", months: 1, days: 30 },
   { id: "quarterly", label: "3 months", months: 3, days: 90 },
   { id: "semiannual", label: "6 months", months: 6, days: 180 },
-  { id: "annual", label: "1 year", months: 12, days: 365 },
+  { id: "annual", label: "Annual", months: 12, days: 365 },
 ] as const;
 
 function getStripe() {
@@ -74,101 +92,159 @@ export default async function PricingPage() {
   );
 
   return (
-    <main className="hmdl-pricing-workspace min-h-screen bg-zinc-950 px-6 py-10 text-white sm:px-10">
-      <div className="hmdl-page mx-auto max-w-7xl">
+    <main className="hmdl-pricing-workspace min-h-screen bg-zinc-950 px-4 py-7 text-white sm:px-6 sm:py-9">
+      <div className="hmdl-page mx-auto max-w-6xl">
         <header className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 text-2xl font-bold tracking-tight"><img src={HMDL_MARK} alt="" className="h-12 w-12 rounded-lg object-contain" /><span>HMDL</span></Link>
-          <div className="flex items-center gap-5 text-sm">
-            <Link href="/login" className="text-zinc-400 hover:text-white">Login</Link>
-            <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="text-zinc-400 hover:text-white">Discord ↗</a>
-          </div>
+          <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+            <img src={HMDL_MARK} alt="" className="h-10 w-10 rounded-lg object-contain" />
+            <span>HMDL</span>
+          </Link>
+          <nav aria-label="Main navigation" className="flex items-center gap-4 text-sm">
+            <Link href="/login" className="text-zinc-400 transition hover:text-white">Login</Link>
+            <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="text-zinc-400 transition hover:text-white">Discord ↗</a>
+          </nav>
         </header>
 
-        <section className="mx-auto mt-16 max-w-3xl text-center">
-          <img src={HMDL_MARK} alt="HMDL — Heimdall Guild Management Suite" className="mx-auto mb-6 h-32 w-32 object-contain" /><p className="text-sm font-medium uppercase tracking-[0.3em] text-amber-300/70">HEIMDALL · GUILD MANAGEMENT SUITE</p>
-          <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">Choose the tools your guild needs.</h1>
-          <p className="mt-5 text-zinc-400">Start with core guild management or unlock the full resource, bidding and allocation suite.</p>
+        <section className="mx-auto mt-10 max-w-2xl text-center sm:mt-12">
+          <img src={HMDL_MARK} alt="" aria-hidden="true" className="mx-auto mb-4 h-20 w-20 object-contain" />
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/70">Heimdall · Guild Management Suite</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">The right tools for your guild.</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">
+            Start with free essentials, then upgrade when your guild needs more.
+          </p>
         </section>
 
         {planPrices.length === 0 ? (
-          <section className="mx-auto mt-12 max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center text-zinc-400">
+          <section className="mx-auto mt-10 max-w-2xl rounded-xl border border-zinc-800 bg-zinc-900 p-7 text-center text-sm text-zinc-400">
             Plans are being prepared. Join the HMDL Discord for updates.
           </section>
         ) : (
-          <section className="mx-auto mt-12 grid max-w-7xl gap-5 md:grid-cols-3">
+          <section aria-label="Available plans" className="mx-auto mt-9 grid max-w-6xl items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
             {planPrices.map(({ plan, pricing }) => {
               const prices = pricing.prices;
               const displayCurrency = pricing.currency ?? plan.currency;
-              const total = plan.name.toLowerCase().includes("total");
+              const normalizedName = plan.name.trim().toLowerCase();
+              const isFree = normalizedName === "casual";
+              const isTotal = normalizedName === "total";
               const monthlyPrice = prices.monthly;
 
               return (
-                <article key={plan.id} className={`rounded-2xl border p-7 ${total ? "border-zinc-500 bg-zinc-900" : "border-zinc-800 bg-zinc-950"}`}>
-                  <div className="flex items-start justify-between gap-5">
-                    <div>
-                      <h2 className="text-2xl font-semibold">{plan.name}</h2>
-                      {total && <span className="mt-2 inline-flex rounded-full hmdl-btn hmdl-btn-primary px-2.5 py-1 text-xs font-semibold">Everything included</span>}
+                <article
+                  key={plan.id}
+                  className={`flex h-full flex-col rounded-xl border p-5 sm:p-6 ${isTotal ? "border-amber-300/40 bg-zinc-900 shadow-lg shadow-black/20" : "border-zinc-800 bg-zinc-950"}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-semibold tracking-tight">{plan.name}</h2>
+                      {isTotal && (
+                        <span className="mt-2 inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+                          Full access
+                        </span>
+                      )}
                     </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold">{monthlyPrice == null ? "Pricing unavailable" : formatPrice(monthlyPrice, displayCurrency)}</p>
-                      <p className="text-xs uppercase tracking-wide text-zinc-500">per month</p>
+                    <div className="shrink-0 text-right">
+                      {isFree ? (
+                        <>
+                          <p className="text-2xl font-bold tracking-tight">Free</p>
+                          <p className="mt-0.5 text-xs text-zinc-500">Forever</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xl font-bold tracking-tight">
+                            {monthlyPrice == null ? "Unavailable" : formatPrice(monthlyPrice, displayCurrency)}
+                          </p>
+                          <p className="mt-0.5 text-xs text-zinc-500">per month</p>
+                        </>
+                      )}
                     </div>
                   </div>
 
-                  <p className="mt-5 min-h-12 text-sm leading-6 text-zinc-400">{plan.description ?? "Guild management tools for your community."}</p>
+                  <p className="mt-4 min-h-12 text-sm leading-6 text-zinc-400">
+                    {plan.description ?? "Guild management tools for your community."}
+                  </p>
 
-                  <div className="mt-6 border-t border-zinc-800 pt-5">
-                    <p className="text-sm font-semibold text-zinc-200">Choose your billing term</p>
-                    <p className="mt-1 text-xs text-zinc-500">Choose the billing period that works for your guild.</p>
+                  {isFree ? (
+                    <div className="mt-5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-3">
+                      <p className="text-sm font-medium text-emerald-300">Free, forever</p>
+                      <p className="mt-1 text-xs leading-5 text-zinc-400">No subscription or billing period required.</p>
+                    </div>
+                  ) : (
+                    <div className="mt-5 border-t border-zinc-800 pt-4">
+                      <p className="text-sm font-semibold text-zinc-200">Billing options</p>
+                      <p className="mt-1 text-xs text-zinc-500">Choose the term that works for your guild.</p>
+                      <div className="mt-3 grid grid-cols-2 gap-2.5">
+                        {TERMS.map((term) => {
+                          const price = prices[term.id];
+                          const monthlyEquivalent = price == null ? null : price / term.months;
+                          const isAnnual = term.id === "annual";
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      {TERMS.map((term) => {
-                        const price = prices[term.id];
-                        const daily = price == null ? null : price / term.days;
-                        const monthlyEquivalent = price == null ? null : price / term.months;
+                          return (
+                            <div key={term.id} className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3">
+                              <div className="flex min-h-5 items-center justify-between gap-2">
+                                <p className="text-xs font-medium text-zinc-300">{term.label}</p>
+                                {isAnnual && <span className="text-[10px] font-semibold text-emerald-300">Best value</span>}
+                              </div>
+                              <p className="mt-1.5 text-base font-semibold text-white">
+                                {price == null ? "Unavailable" : formatPrice(price, displayCurrency)}
+                              </p>
+                              <p className="mt-1 text-[11px] text-zinc-500">
+                                {monthlyEquivalent == null ? " " : `${formatPrice(monthlyEquivalent, displayCurrency)}/mo equivalent`}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
+                  <div className="mt-5 flex-1 border-t border-zinc-800 pt-4">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-500">What's included</p>
+                    <ul className="space-y-3">
+                      {plan.modules.map((module) => {
+                        const detail = moduleDetails[module.module];
                         return (
-                          <div key={term.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-                            <div className="flex items-start justify-between gap-3">
-                              <div>
-                                <p className="font-semibold text-white">{term.label}</p>
-                              </div>
-                              <div className="text-right">
-                                <p className="text-lg font-bold">{price == null ? "Unavailable" : formatPrice(price, displayCurrency)}</p>
-                              </div>
-                            </div>
-                            <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-500">
-                              <span>{monthlyEquivalent == null ? "—" : `${formatPrice(monthlyEquivalent, displayCurrency)}/month equivalent`}</span>
-                              <span>{daily == null ? "—" : `${formatPrice(daily, displayCurrency)}/day`}</span>
-                            </div>
-                          </div>
+                          <li key={module.module} className="flex items-start gap-2.5">
+                            <span aria-hidden="true" className="mt-px text-sm text-emerald-400">✓</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-medium text-zinc-200">{detail?.label ?? humanizeModule(module.module)}</span>
+                              {detail?.description && <span className="mt-0.5 block text-xs leading-5 text-zinc-500">{detail.description}</span>}
+                            </span>
+                          </li>
                         );
                       })}
-                    </div>
+                      {plan.modules.length === 1 && plan.modules[0].module === "CORE" && (
+                        <li className="flex items-start gap-2.5 text-sm text-zinc-600">
+                          <span aria-hidden="true">—</span>
+                          <span>Resource bidding & allocation not included</span>
+                        </li>
+                      )}
+                    </ul>
                   </div>
 
-                  <div className="mt-6 space-y-3 border-t border-zinc-800 pt-5">
-                    {plan.modules.map((module) => (
-                      <p key={module.module} className="text-sm text-zinc-200">✓ {moduleLabels[module.module] ?? module.module}</p>
-                    ))}
-                    {plan.modules.length === 1 && plan.modules[0].module === "CORE" && (
-                      <p className="text-sm text-zinc-600">— Resources, bidding & allocation not included</p>
-                    )}
-                  </div>
-
-                  <Link href="/login" className={`mt-8 flex w-full items-center justify-center px-5 py-3 text-sm font-semibold ${total ? "hmdl-btn hmdl-btn-primary" : "rounded-lg border border-zinc-700 text-white hover:bg-zinc-800"}`}>
-                    Get started with {plan.name}
+                  <Link
+                    href="/login"
+                    className={`mt-6 flex min-h-10 w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition ${isTotal ? "hmdl-btn hmdl-btn-primary" : "border border-zinc-700 text-white hover:border-zinc-500 hover:bg-zinc-800"}`}
+                  >
+                    {isFree ? "Get started for free" : `Get started with ${plan.name}`}
                   </Link>
                 </article>
-            );
+              );
             })}
           </section>
         )}
 
-        <p className="mt-10 text-center text-xs text-zinc-600">Secure checkout is handled after Discord login.</p>
+        <p className="mt-8 text-center text-xs text-zinc-600">Secure checkout is handled after Discord login.</p>
       </div>
     </main>
   );
+}
+
+function humanizeModule(value: string) {
+  return value
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 function formatPrice(value: number, currency: string) {
