@@ -26,7 +26,7 @@ function getStripe() {
 async function getDisplayPrices(planName: string, fallbackCents: number) {
   const stripe = getStripe();
   if (!stripe) {
-    return Object.fromEntries(TERMS.map((term) => [term.id, Math.round(fallbackCents * term.months)]));
+    return { currency: null as string | null, prices: Object.fromEntries(TERMS.map((term) => [term.id, null as number | null])) };
   }
 
   const entries = await Promise.all(
@@ -35,7 +35,8 @@ async function getDisplayPrices(planName: string, fallbackCents: number) {
       if (!priceId) return [term.id, null] as const;
       try {
         const price = await stripe.prices.retrieve(priceId);
-        return [term.id, price.unit_amount] as const;
+        const preferredCurrency = price.currency_options?.myr;
+        return [term.id, { amount: preferredCurrency?.unit_amount ?? price.unit_amount, currency: preferredCurrency ? "myr" : price.currency }] as const;
       } catch (error) {
         console.error(`[PRICING] Failed to retrieve ${planName} ${term.id} Stripe price`, error);
         return [term.id, null] as const;
@@ -43,13 +44,16 @@ async function getDisplayPrices(planName: string, fallbackCents: number) {
     }),
   );
 
-  const monthly = entries.find(([id]) => id === "monthly")?.[1] ?? fallbackCents;
-  return Object.fromEntries(
-    entries.map(([id, cents]) => {
+  const resolved = entries.filter(([, value]) => value?.amount != null).map(([, value]) => value!);
+  const currency = resolved[0]?.currency ?? null;
+  const monthly = entries.find(([id]) => id === "monthly")?.[1]?.amount ?? (fallbackCents > 0 ? fallbackCents : null);
+  return {
+    currency,
+    prices: Object.fromEntries(entries.map(([id, value]) => {
       const term = TERMS.find((item) => item.id === id)!;
-      return [id, cents ?? Math.round(monthly * term.months)];
-    }),
-  );
+      return [id, value?.amount ?? (monthly != null ? Math.round(monthly * term.months) : null)];
+    })),
+  };
 }
 
 export default async function PricingPage() {
@@ -62,7 +66,7 @@ export default async function PricingPage() {
   const planPrices = await Promise.all(
     plans.map(async (plan) => ({
       plan,
-      prices: await getDisplayPrices(plan.name, plan.priceCents),
+      pricing: await getDisplayPrices(plan.name, plan.priceCents),
     })),
   );
 
@@ -89,7 +93,9 @@ export default async function PricingPage() {
           </section>
         ) : (
           <section className="mx-auto mt-12 grid max-w-5xl gap-5 md:grid-cols-2">
-            {planPrices.map(({ plan, prices }) => {
+            {planPrices.map(({ plan, pricing }) => {
+              const prices = pricing.prices;
+              const displayCurrency = pricing.currency ?? plan.currency;
               const total = plan.name.toLowerCase().includes("total");
               const monthlyPrice = prices.monthly;
 
@@ -101,7 +107,7 @@ export default async function PricingPage() {
                       {total && <span className="mt-2 inline-flex rounded-full hmdl-btn hmdl-btn-primary px-2.5 py-1 text-xs font-semibold">Everything included</span>}
                     </div>
                     <div className="text-right">
-                      <p className="text-2xl font-bold">{formatPrice(monthlyPrice, plan.currency)}</p>
+                      <p className="text-2xl font-bold">{monthlyPrice == null ? "Pricing unavailable" : formatPrice(monthlyPrice, displayCurrency)}</p>
                       <p className="text-xs uppercase tracking-wide text-zinc-500">per month</p>
                     </div>
                   </div>
@@ -115,8 +121,8 @@ export default async function PricingPage() {
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       {TERMS.map((term) => {
                         const price = prices[term.id];
-                        const daily = price / term.days;
-                        const monthlyEquivalent = price / term.months;
+                        const daily = price == null ? null : price / term.days;
+                        const monthlyEquivalent = price == null ? null : price / term.months;
 
                         return (
                           <div key={term.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
@@ -125,12 +131,12 @@ export default async function PricingPage() {
                                 <p className="font-semibold text-white">{term.label}</p>
                               </div>
                               <div className="text-right">
-                                <p className="text-lg font-bold">{formatPrice(price, plan.currency)}</p>
+                                <p className="text-lg font-bold">{price == null ? "Unavailable" : formatPrice(price, displayCurrency)}</p>
                               </div>
                             </div>
                             <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-500">
-                              <span>{formatPrice(monthlyEquivalent, plan.currency)}/month equivalent</span>
-                              <span>{formatPrice(daily, plan.currency)}/day</span>
+                              <span>{monthlyEquivalent == null ? "—" : `${formatPrice(monthlyEquivalent, displayCurrency)}/month equivalent`}</span>
+                              <span>{daily == null ? "—" : `${formatPrice(daily, displayCurrency)}/day`}</span>
                             </div>
                           </div>
                         );
